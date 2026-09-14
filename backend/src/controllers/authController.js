@@ -276,11 +276,13 @@ exports.createUser = async (req, res) => {
 exports.updateUser = async (req, res) => {
   try {
     const { password, updates = {} } = req.body;
-    if (!password) return res.status(400).json({ error: 'Superadmin password is required' });
+    if (updates.password) {
+      if (!password) return res.status(400).json({ error: 'Superadmin password is required to change a user password' });
 
-    const superadmin = await User.findById(req.user._id).select('+password');
-    if (!superadmin || superadmin.role !== 'superadmin' || !(await superadmin.comparePassword(password))) {
-      return res.status(403).json({ error: 'Invalid superadmin password' });
+      const superadmin = await User.findById(req.user._id).select('+password');
+      if (!superadmin || superadmin.role !== 'superadmin' || !(await superadmin.comparePassword(password))) {
+        return res.status(403).json({ error: 'Invalid superadmin password' });
+      }
     }
 
     const user = await User.findById(req.params.id).select('+password');
@@ -448,15 +450,7 @@ exports.reviewPasswordChangeRequest = async (req, res) => {
 
 exports.deleteUser = async (req, res) => {
   try {
-    const { password } = req.body;
-    if (!password) return res.status(400).json({ error: 'Superadmin password is required' });
-
-    const superadmin = await User.findById(req.user._id).select('+password');
-    if (!superadmin || superadmin.role !== 'superadmin' || !(await superadmin.comparePassword(password))) {
-      return res.status(403).json({ error: 'Invalid superadmin password' });
-    }
-
-    if (String(superadmin._id) === String(req.params.id)) {
+    if (String(req.user._id) === String(req.params.id)) {
       return res.status(400).json({ error: 'You cannot delete your own superadmin account' });
     }
 

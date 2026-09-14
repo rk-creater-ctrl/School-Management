@@ -34,7 +34,7 @@ export const authAPI = {
   listUsers: () => api.get("/auth/users"),
   createUser: (data) => api.post("/auth/users", data),
   updateUser: (id, data) => api.put(`/auth/users/${id}`, data),
-  deleteUser: (id, password) => api.delete(`/auth/users/${id}`, { data: { password } }),
+  deleteUser: (id, password = "") => api.delete(`/auth/users/${id}`, { data: { password } }),
 };
 
 export const erpAPI = {

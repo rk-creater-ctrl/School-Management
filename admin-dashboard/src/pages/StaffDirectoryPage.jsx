@@ -183,16 +183,19 @@ function StaffDirectoryPage() {
 
   async function saveStaff(event) {
     event.preventDefault();
-    const superadminPassword = await requestPassword(editingStaff ? "update this staff" : "create this staff");
-    if (!superadminPassword) return;
+    const superadminPassword =
+      editingStaff && form.password
+        ? await requestPassword("change this staff password")
+        : "";
+    if (editingStaff && form.password && !superadminPassword) return;
 
     try {
       const payload = {
         ...form,
         username: form.username.toLowerCase().replace(/\s/g, ""),
         monthlySalary: Number(form.monthlySalary || 0),
-        superadminPassword,
       };
+      if (superadminPassword) payload.superadminPassword = superadminPassword;
       if (editingStaff && !payload.password) delete payload.password;
 
       if (editingStaff) {
@@ -232,11 +235,8 @@ function StaffDirectoryPage() {
   }
 
   async function deleteStaff(item) {
-    const superadminPassword = await requestPassword(`delete ${item.name}`);
-    if (!superadminPassword) return;
-
     try {
-      await staffDirectoryAPI.remove(item._id || item.id, superadminPassword);
+      await staffDirectoryAPI.remove(item._id || item.id);
       setStaff((current) => current.filter((row) => (row._id || row.id) !== (item._id || item.id)));
       setStatus("Staff deleted.");
     } catch (error) {

@@ -359,8 +359,6 @@ router.get("/:id/progress", auth, authorize("staff.view"), async (req, res) => {
 
 router.post("/", auth, authorize("staff.create", "staff.manage"), async (req, res) => {
   try {
-    await verifySuperadminPassword(req);
-
     const name = cleanString(req.body.name);
     const email = cleanString(req.body.email).toLowerCase();
     const username = cleanUsername(req.body.username);
@@ -397,8 +395,6 @@ router.post("/", auth, authorize("staff.create", "staff.manage"), async (req, re
 
 router.put("/:id", auth, authorize("staff.edit", "staff.manage"), async (req, res) => {
   try {
-    await verifySuperadminPassword(req);
-
     const user = await User.findById(req.params.id).select("+password");
     if (!user || !STAFF_ROLES.includes(user.role)) {
       return res.status(404).json({ error: "Staff account not found" });
@@ -414,7 +410,10 @@ router.put("/:id", auth, authorize("staff.edit", "staff.manage"), async (req, re
     user.phone = cleanString(req.body.phone);
     user.role = cleanRole(req.body.role);
     user.status = cleanStatus(req.body.status);
-    if (req.body.password) user.password = req.body.password;
+    if (req.body.password) {
+      await verifySuperadminPassword(req);
+      user.password = req.body.password;
+    }
     await user.save();
 
     await StaffPayroll.findOneAndUpdate(
@@ -433,8 +432,6 @@ router.put("/:id", auth, authorize("staff.edit", "staff.manage"), async (req, re
 
 router.delete("/:id", auth, authorize("staff.delete", "staff.manage"), async (req, res) => {
   try {
-    await verifySuperadminPassword(req);
-
     if (String(req.params.id) === String(req.user._id)) {
       return res.status(400).json({ error: "You cannot delete your own account" });
     }

@@ -134,11 +134,9 @@ function UserManagementPage() {
 
   async function deleteUser(user) {
     if (!isSuperadmin) return;
-    const password = window.prompt(`Enter superadmin password to delete ${user.name}:`);
-    if (!password) return;
 
     try {
-      await authAPI.deleteUser(user._id || user.id, password);
+      await authAPI.deleteUser(user._id || user.id);
       setUsers((current) => current.filter((item) => (item._id || item.id) !== (user._id || user.id)));
       setStatus("User deleted.");
     } catch (error) {
@@ -163,9 +161,13 @@ function UserManagementPage() {
         permissionMode: "custom",
       };
       if (editForm.password) updates.password = editForm.password;
+      if (editForm.password && !editForm.superadminPassword) {
+        setStatus("Enter superadmin password to change this user's password.");
+        return;
+      }
 
       await authAPI.updateUser(editingUser._id || editingUser.id, {
-        password: editForm.superadminPassword,
+        password: editForm.password ? editForm.superadminPassword : "",
         updates,
       });
       closeEditUser();
@@ -298,7 +300,9 @@ function UserManagementPage() {
                 </select>
               </label>
               <Field label="New password" type="password" value={editForm.password} onChange={(value) => updateEditForm("password", value)} />
-              <Field label="Superadmin password" type="password" value={editForm.superadminPassword} onChange={(value) => updateEditForm("superadminPassword", value)} required />
+              {editForm.password && (
+                <Field label="Superadmin password" type="password" value={editForm.superadminPassword} onChange={(value) => updateEditForm("superadminPassword", value)} required />
+              )}
             </div>
 
             <PermissionMatrix
