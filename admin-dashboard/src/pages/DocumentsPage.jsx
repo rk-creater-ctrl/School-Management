@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { BadgeCheck, FileText, IdCard, Printer, ScrollText, Upload, Users } from "lucide-react";
-import { erpAPI } from "../api";
+import { erpAPI, studentsAPI } from "../api";
 import { getSchoolNameForClass } from "../utils/branding";
 
 const defaultSubjects = [
@@ -16,6 +16,10 @@ function DocumentsPage() {
   const [idPhoto, setIdPhoto] = useState("");
   const [parentPhoto, setParentPhoto] = useState("");
   const [schoolSettings, setSchoolSettings] = useState({});
+  const [savedStudents, setSavedStudents] = useState([]);
+  const [savedResults, setSavedResults] = useState([]);
+  const [selectedStudentId, setSelectedStudentId] = useState("");
+  const [selectedResultId, setSelectedResultId] = useState("");
   const [student, setStudent] = useState({
     name: "",
     fatherName: "",
@@ -42,10 +46,14 @@ function DocumentsPage() {
 
   useEffect(() => {
     let active = true;
-    erpAPI
-      .list("schoolSettings")
-      .then((res) => {
-        if (active) setSchoolSettings(res.data?.[0]?.payload || {});
+    Promise.allSettled([erpAPI.list("schoolSettings"), studentsAPI.getAll(), erpAPI.list("exams")])
+      .then(([settingsRes, studentsRes, examsRes]) => {
+        if (!active) return;
+        if (settingsRes.status === "fulfilled") setSchoolSettings(settingsRes.value.data?.[0]?.payload || {});
+        if (studentsRes.status === "fulfilled") setSavedStudents(studentsRes.value.data || []);
+        if (examsRes.status === "fulfilled") {
+          setSavedResults((examsRes.value.data || []).filter((record) => record.payload?.recordType === "result"));
+        }
       })
       .catch(() => {});
 
@@ -76,6 +84,45 @@ function DocumentsPage() {
 
   function updateStudent(field, value) {
     setStudent((current) => ({ ...current, [field]: value }));
+  }
+
+  function selectSavedStudent(studentId) {
+    setSelectedStudentId(studentId);
+    setSelectedResultId("");
+    const saved = savedStudents.find((item) => String(item._id || item.id) === studentId);
+    if (!saved) return;
+    setStudent((current) => ({
+      ...current,
+      name: saved.name || "",
+      fatherName: saved.fatherName || "",
+      motherName: saved.motherName || "",
+      mobile: saved.mobileNo || saved.guardian?.phone || "",
+      dob: saved.dob ? String(saved.dob).slice(0, 10) : "",
+      studentCode: saved.studentCode || saved.admissionNo || "",
+      className: saved.className || "",
+      rollNo: saved.rollNo || "",
+      address: saved.address || "",
+      parentName: saved.guardian?.name || saved.fatherName || saved.motherName || "",
+      parentRelation: saved.guardian?.relation || "Father",
+      parentMobile: saved.guardian?.phone || saved.mobileNo || "",
+    }));
+  }
+
+  function selectSavedResult(resultId) {
+    setSelectedResultId(resultId);
+    const result = savedResults.find((item) => String(item._id || item.id) === resultId);
+    if (!result) return;
+    setStudent((current) => ({ ...current, examName: result.payload.examName || "", academicYear: result.payload.academicYear || "" }));
+    setSubjects((result.payload.subjects || []).map((row) => ({
+      subject: row.name,
+      theory: row.theory,
+      theoryMax: row.theoryMax,
+      written: row.written,
+      writtenMax: row.writtenMax,
+      passingMarks: row.passingMarks,
+      marks: Number(row.theory || 0) + Number(row.written || 0),
+      max: Number(row.theoryMax || 0) + Number(row.writtenMax || 0),
+    })));
   }
 
   function updateSubject(index, field, value) {
@@ -132,6 +179,13 @@ function DocumentsPage() {
             </div>
           </div>
           <div className="form-grid">
+            <label className="field full-width">
+              <span>Saved student</span>
+              <select value={selectedStudentId} onChange={(event) => selectSavedStudent(event.target.value)}>
+                <option value="">Select a student</option>
+                {savedStudents.map((item) => <option key={item._id || item.id} value={item._id || item.id}>{item.name} | {item.className} | {item.admissionNo || item.rollNo || "No code"}</option>)}
+              </select>
+            </label>
             <Field label="Name" value={student.name} onChange={(value) => updateStudent("name", value)} />
             <Field label="Father's name" value={student.fatherName} onChange={(value) => updateStudent("fatherName", value)} />
             <Field label="Mother's name" value={student.motherName} onChange={(value) => updateStudent("motherName", value)} />
@@ -145,6 +199,13 @@ function DocumentsPage() {
 
           {activeTab === "marksheet" && (
             <>
+              <label className="field">
+                <span>Saved marksheet</span>
+                <select value={selectedResultId} disabled={!selectedStudentId} onChange={(event) => selectSavedResult(event.target.value)}>
+                  <option value="">Select saved exam result</option>
+                  {savedResults.filter((item) => item.payload?.studentId === selectedStudentId).map((item) => <option key={item._id || item.id} value={item._id || item.id}>{item.payload.examName} | {item.payload.academicYear}</option>)}
+                </select>
+              </label>
               <div className="section-heading compact-heading">
                 <div>
                   <span className="eyebrow">Marks</span>
@@ -253,8 +314,10 @@ function Marksheet({ student, subjects, totals }) {
         <thead>
           <tr>
             <th>Subject</th>
-            <th>Marks</th>
-            <th>Max</th>
+            <th>Theory</th>
+            <th>Written</th>
+            <th>Total</th>
+            <th>Pass Marks</th>
             <th>Result</th>
           </tr>
         </thead>
@@ -262,9 +325,11 @@ function Marksheet({ student, subjects, totals }) {
           {subjects.map((row, index) => (
             <tr key={index}>
               <td>{row.subject || "-"}</td>
-              <td>{row.marks || 0}</td>
-              <td>{row.max || 0}</td>
-              <td>{Number(row.marks || 0) >= Number(row.max || 0) * 0.33 ? "Pass" : "Review"}</td>
+              <td>{row.theory !== undefined ? `${row.theory || 0}/${row.theoryMax || 0}` : "-"}</td>
+              <td>{row.written !== undefined ? `${row.written || 0}/${row.writtenMax || 0}` : "-"}</td>
+              <td>{row.marks || 0}/{row.max || 0}</td>
+              <td>{row.passingMarks || Math.ceil(Number(row.max || 0) * 0.33)}</td>
+              <td>{Number(row.marks || 0) >= Number(row.passingMarks || Number(row.max || 0) * 0.33) ? "Pass" : "Fail"}</td>
             </tr>
           ))}
         </tbody>

@@ -72,7 +72,7 @@ const navGroups = [
       { to: "/fees", label: "Fees", icon: CircleDollarSign, roles: ["fees.view"] },
       { to: "/fees/collections", label: "Collections", icon: ReceiptText, roles: ["fees.manage"] },
       { to: "/modules/staff", label: "Staff & Payroll", icon: Users, roles: ["staff.view"] },
-      { to: "/modules/exams", label: "Exams & Results", icon: ShieldCheck, roles: ["exams.view"] },
+      { to: "/results", label: "Exams & Results", icon: ShieldCheck, roles: ["exams.view"] },
       { to: "/modules/lms", label: "LMS", icon: Sparkles, roles: ["lms.view"] },
     ],
   },

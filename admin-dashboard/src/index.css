@@ -14,6 +14,178 @@
   --danger: #fb7185;
 }
 
+.results-page {
+  display: grid;
+  gap: 18px;
+}
+.results-layout {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.results-exam-list,
+.results-editor {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.results-exam-list {
+  display: grid;
+  gap: 9px;
+}
+.result-exam-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 34px;
+  gap: 6px;
+  align-items: center;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255,255,255,.04);
+}
+.result-exam-row.active {
+  border-color: rgba(14,165,233,.65);
+  background: rgba(14,165,233,.12);
+}
+.result-exam-row > button:first-child {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  border: 0;
+  color: var(--text);
+  background: transparent;
+  padding: 7px;
+  text-align: left;
+  cursor: pointer;
+}
+.result-exam-row span,
+.empty-copy,
+.results-empty span,
+.saved-note {
+  color: var(--muted);
+  font-size: 12px;
+}
+.results-editor {
+  display: grid;
+  gap: 14px;
+}
+.results-pickers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.results-pickers .field:first-child:nth-last-child(2),
+.results-pickers .field:first-child:nth-last-child(2) ~ .field {
+  grid-column: auto;
+}
+.result-student-strip {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.4fr) repeat(3, minmax(110px, .7fr));
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255,255,255,.04);
+}
+.result-student-strip > div {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+.result-student-strip span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.result-marks-table table {
+  min-width: 900px;
+}
+.marks-input {
+  width: 84px;
+  min-height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--text);
+  background: rgba(255,255,255,.08);
+  padding: 0 9px;
+}
+.result-pass,
+.result-fail {
+  font-size: 12px;
+  font-weight: 800;
+}
+.result-pass { color: #4ade80; }
+.result-fail { color: #f87171; }
+.result-summary,
+.result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.result-summary span {
+  display: grid;
+  gap: 3px;
+  min-width: 130px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--muted);
+  background: rgba(255,255,255,.04);
+  font-size: 12px;
+}
+.result-summary strong { color: var(--text); font-size: 16px; }
+.saved-note { display: inline-flex; align-items: center; gap: 6px; }
+.results-empty {
+  min-height: 300px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+.result-exam-modal { width: min(920px, calc(100vw - 32px)); }
+.exam-subject-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.exam-subject-list { display: grid; gap: 8px; max-height: 330px; overflow: auto; }
+.exam-subject-row {
+  display: grid;
+  grid-template-columns: minmax(150px, 1.4fr) repeat(3, minmax(100px, .75fr)) 38px;
+  gap: 8px;
+}
+.exam-subject-row input {
+  min-width: 0;
+  min-height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  background: rgba(255,255,255,.08);
+  padding: 0 10px;
+}
+.result-print-sheet { display: none; }
+.marksheet-signatures { display: flex; justify-content: space-between; margin-top: 70px; }
+.marksheet-signatures span { min-width: 150px; padding-top: 7px; border-top: 1px solid #111; text-align: center; }
+
+@media (max-width: 920px) {
+  .results-layout { grid-template-columns: 1fr; }
+  .results-pickers { grid-template-columns: 1fr; }
+  .result-student-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .exam-subject-row { grid-template-columns: 1fr 1fr; }
+  .exam-subject-row .icon-button { justify-self: start; }
+}
+
+@media print {
+  .results-page .result-print-sheet {
+    display: block !important;
+    width: 190mm;
+    min-height: 270mm;
+    margin: 0 auto;
+    color: #111;
+    background: #fff;
+  }
+}
+
 * { box-sizing: border-box; }
 body {
   margin: 0;
@@ -4088,6 +4260,7 @@ td { color: var(--text); }
   .sidebar, .topbar, .no-print { display: none !important; }
   .main-frame, .content-panel, .document-preview { display: block; padding: 0; margin: 0; width: 100%; border: 0; background: white; }
   .print-area, .receipt-a4-page, .receipt-print-area { box-shadow: none; margin: 0 auto; }
+  .results-page .result-print-sheet { display: block !important; width: 190mm; min-height: 270mm; color: #111; background: #fff; }
   .modal-backdrop { position: static; display: block; padding: 0; background: white; }
   .receipt-modal { width: 100%; max-height: none; overflow: visible; padding: 0; border: 0; background: white; }
   body.receipt-printing .app-shell {

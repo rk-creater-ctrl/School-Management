@@ -31,6 +31,7 @@ import TransportPage from "./pages/TransportPage";
 import TransportStudentRecordPage from "./pages/TransportStudentRecordPage";
 import TransportVehicleDetailPage from "./pages/TransportVehicleDetailPage";
 import WebsiteLeadsPage from "./pages/WebsiteLeadsPage";
+import ResultsPage from "./pages/ResultsPage";
 import { authAPI, erpAPI } from "./api";
 import { allRoles, canUseRole, getStoredUser, hasSession, moduleRoles } from "./permissions";
 import { applySchoolBranding } from "./utils/branding";
@@ -77,6 +78,7 @@ function App() {
         <Route path="staff" element={<RequireRole roles={["staff.view"]}><StaffDirectoryPage /></RequireRole>} />
         <Route path="staff-attendance" element={<RequireRole roles={["staff_attendance.view"]}><StaffAttendancePage /></RequireRole>} />
         <Route path="documents" element={<RequireRole roles={["documents.view"]}><DocumentsPage /></RequireRole>} />
+        <Route path="results" element={<RequireRole roles={["exams.view"]}><ResultsPage /></RequireRole>} />
         <Route path="notices" element={<RequireRole roles={["notices.view"]}><NoticesPage /></RequireRole>} />
         <Route path="notifications" element={<RequireRole roles={["notifications.view"]}><NotificationCenterPage /></RequireRole>} />
         <Route path="website-leads" element={<RequireRole roles={["website_leads.view"]}><WebsiteLeadsPage /></RequireRole>} />

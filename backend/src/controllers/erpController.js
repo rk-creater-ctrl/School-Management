@@ -250,7 +250,6 @@ exports.listRecords = async (req, res) => {
   try {
     const { module } = req.params;
     if (!canAccess(req.user, module)) return res.status(403).json({ error: 'Access denied' });
-    if (!canWrite(req.user, module)) return res.status(403).json({ error: 'Only superadmin can edit this module' });
 
     const query = {
       module,
@@ -273,6 +272,7 @@ exports.createRecord = async (req, res) => {
   try {
     const { module } = req.params;
     if (!canAccess(req.user, module)) return res.status(403).json({ error: 'Access denied' });
+    if (!canWrite(req.user, module)) return res.status(403).json({ error: 'You do not have permission to edit this module' });
 
     const record = await ModuleRecord.create({
       ...req.body,
