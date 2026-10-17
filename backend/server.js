@@ -29,6 +29,9 @@ const websiteLeadsRoutes = require("./src/routes/websiteLeads");
 
 const app = express();
 
+// Trust reverse proxy headers from Cloudflare and Render load balancers
+app.set("trust proxy", true);
+
 app.use(helmet());
 
 const defaultCorsOrigins = [
@@ -55,6 +58,7 @@ app.use(cors({
 
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true }));
+app.get("/uploads/images/:filename", uploadRoutes.serveImage);
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 app.use("/api/auth", authRoutes);
