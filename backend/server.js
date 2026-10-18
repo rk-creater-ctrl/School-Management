@@ -56,11 +56,14 @@ app.use(cors({
   credentials: true,
 }));
 
+const { apiLimiter } = require("./src/middleware/rateLimiter");
+
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true }));
 app.get("/uploads/images/:filename", uploadRoutes.serveImage);
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
+app.use("/api", apiLimiter);
 app.use("/api/auth", authRoutes);
 app.use("/api/erp", erpRoutes);
 app.use("/api/system", systemRoutes);

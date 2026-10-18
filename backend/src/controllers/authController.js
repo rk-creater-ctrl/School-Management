@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const User = require('../models/User');
 const PasswordChangeRequest = require('../models/PasswordChangeRequest');
 const jwt = require('jsonwebtoken');
@@ -6,9 +7,13 @@ const { hasAnyRole } = require('../utils/accessScope');
 const { normalizePermissionMode, normalizePermissions } = require('../utils/permissionCatalog');
 
 function signToken(user) {
+  const secret = process.env.JWT_SECRET;
+  if (!secret && process.env.NODE_ENV === 'production') {
+    throw new Error('FATAL: JWT_SECRET environment variable is missing in production!');
+  }
   return jwt.sign(
     { userId: user._id, role: user.role },
-    process.env.JWT_SECRET || 'development-secret',
+    secret || 'development-secret',
     { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
   );
 }
@@ -160,9 +165,11 @@ exports.forgotPassword = async (req, res) => {
     const user = await User.findOne({ email });
     if (!user) return res.json({ message: 'If the account exists, an OTP has been sent.' });
 
-    const otp = String(Math.floor(100000 + Math.random() * 900000));
+    // Cryptographically secure random 6-digit OTP (100000 to 999999)
+    const otp = String(crypto.randomInt(100000, 1000000));
     user.otpHash = await bcrypt.hash(otp, 10);
     user.otpExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
+    user.otpAttempts = 0;
     await user.save();
 
     res.json({
@@ -182,12 +189,31 @@ exports.verifyOtp = async (req, res) => {
       return res.status(400).json({ error: 'Invalid or expired OTP' });
     }
 
+    // Invalidate OTP if attempts exceeded to prevent brute force
+    if ((user.otpAttempts || 0) >= 5) {
+      user.otpHash = undefined;
+      user.otpExpiresAt = undefined;
+      user.otpAttempts = 0;
+      await user.save();
+      return res.status(429).json({ error: 'Too many failed attempts. Please request a new OTP.' });
+    }
+
     const isValid = await bcrypt.compare(otp, user.otpHash);
-    if (!isValid) return res.status(400).json({ error: 'Invalid or expired OTP' });
+    if (!isValid) {
+      user.otpAttempts = (user.otpAttempts || 0) + 1;
+      await user.save();
+      const remaining = 5 - user.otpAttempts;
+      return res.status(400).json({
+        error: remaining > 0
+          ? `Invalid OTP. ${remaining} attempt(s) remaining.`
+          : 'Too many failed attempts. Please request a new OTP.',
+      });
+    }
 
     user.isEmailVerified = true;
     user.otpHash = undefined;
     user.otpExpiresAt = undefined;
+    user.otpAttempts = 0;
     await user.save();
 
     res.json({ token: signToken(user), user: publicUser(user) });

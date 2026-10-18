@@ -17,14 +17,15 @@ const {
 } = require('../controllers/authController');
 const auth = require('../middleware/auth');
 const { authorize } = require('../middleware/auth');
+const { loginLimiter, otpLimiter } = require('../middleware/rateLimiter');
 const router = express.Router();
 
 router.post('/register', register);
-router.post('/login', login);
+router.post('/login', loginLimiter, login);
 router.get('/me', auth, me);
 router.patch('/me', auth, updateMe);
-router.post('/forgot-password', forgotPassword);
-router.post('/verify-otp', verifyOtp);
+router.post('/forgot-password', otpLimiter, forgotPassword);
+router.post('/verify-otp', otpLimiter, verifyOtp);
 router.post('/confirm-password', auth, confirmPassword);
 router.post('/password-change-requests', auth, createPasswordChangeRequest);
 router.get('/password-change-requests', auth, authorize('users.approve'), listPasswordChangeRequests);

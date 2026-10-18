@@ -3,6 +3,7 @@ const auth = require("../middleware/auth");
 const { authorize } = require("../middleware/auth");
 const Notification = require("../models/Notification");
 const WebsiteLead = require("../models/WebsiteLead");
+const { websiteLeadsLimiter } = require("../middleware/rateLimiter");
 
 const router = express.Router();
 const allowedFormTypes = ["contact", "enquiry", "admission"];
@@ -69,7 +70,7 @@ async function createLeadNotification(lead) {
 }
 
 // Public intake endpoint used by the Savvy Mother Toddler website.
-router.post("/", async (req, res) => {
+router.post("/", websiteLeadsLimiter, async (req, res) => {
   try {
     const leadData = normalizeLead(req.body);
 
