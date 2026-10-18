@@ -70,6 +70,7 @@ async function createLeadNotification(lead) {
 }
 
 // Public intake endpoint used by the Savvy Mother Toddler website.
+router.options("/", (req, res) => res.sendStatus(204));
 router.post("/", websiteLeadsLimiter, async (req, res) => {
   try {
     const leadData = normalizeLead(req.body);

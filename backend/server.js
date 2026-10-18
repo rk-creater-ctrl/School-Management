@@ -41,19 +41,33 @@ const defaultCorsOrigins = [
   "http://127.0.0.1:5173",
   "http://localhost:4173",
   "http://127.0.0.1:4173",
+  "https://toddlerlearner.com",
+  "https://www.toddlerlearner.com",
+  "https://savvymotherschool.github.io",
+  "https://school-management-nine-mu.vercel.app",
 ];
 
-const corsOrigins = (process.env.CORS_ORIGINS || process.env.FRONTEND_URL || defaultCorsOrigins.join(","))
+const envCorsOrigins = (process.env.CORS_ORIGINS || process.env.FRONTEND_URL || "")
   .split(",")
   .map((origin) => origin.trim())
   .filter(Boolean);
 
-app.use(cors({
-  origin(origin, callback) {
-    if (!origin || corsOrigins.includes(origin)) return callback(null, true);
-    return callback(null, false);
-  },
-  credentials: true,
+const corsOrigins = Array.from(new Set([...defaultCorsOrigins, ...envCorsOrigins]));
+
+app.use(cors((req, callback) => {
+  const origin = req.header("Origin");
+  // Allow public intake endpoint for website leads from any school website visitor
+  if (req.path.startsWith("/api/website-leads") && (req.method === "POST" || req.method === "OPTIONS")) {
+    return callback(null, {
+      origin: true,
+      methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+      allowedHeaders: ["Content-Type", "Authorization", "Accept"],
+    });
+  }
+  if (!origin || corsOrigins.includes(origin)) {
+    return callback(null, { origin: true, credentials: true });
+  }
+  return callback(null, { origin: false });
 }));
 
 const { apiLimiter } = require("./src/middleware/rateLimiter");
