@@ -16,6 +16,7 @@ import { attendanceAPI, feesAPI, studentsAPI, transportAPI } from "../api";
 import AcademicYearSelect from "../components/AcademicYearSelect";
 import { canUseRole, getStoredUser } from "../permissions";
 import { getAcademicYearStart, getCurrentAcademicYear } from "../utils/academicYear";
+import { resolveMediaUrl } from "../utils/branding";
 import { formatCurrency } from "../utils/feeReports";
 
 const tabs = [
@@ -87,7 +88,17 @@ function StudentProfilePage() {
   return (
     <div className="student-profile-page">
       <section className="student-profile-header">
-        <div className="student-photo"><UserRound size={42} /></div>
+        <div className="student-photo">
+          {student.photoUrl ? (
+            <img
+              src={resolveMediaUrl(student.photoUrl)}
+              alt={student.name || "Student"}
+              style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: "inherit" }}
+            />
+          ) : (
+            <UserRound size={42} />
+          )}
+        </div>
         <div className="student-profile-title">
           <span className="eyebrow">Student Profile</span>
           <h2>{student.name}</h2>
@@ -122,7 +133,10 @@ function StudentProfilePage() {
             <ProfileCard title="Basic Details" icon={UserRound} rows={[
               ["Name", student.name],
               ["Admission No", student.admissionNo],
+              ["Enrolment No", student.enrolmentNo],
+              ["Scholar No", student.scholarNo],
               ["Student Code", student.studentCode],
+              ["Medium", student.medium],
               ["Gender", student.gender],
               ["DOB", formatDate(student.dob)],
               ["Category", student.category],
@@ -139,6 +153,7 @@ function StudentProfilePage() {
             ]} />
             <ProfileCard title="Government IDs" icon={IdCard} rows={[
               ["Aadhar", student.aadharNo],
+              ["SSSMID", student.sssmid || student.childId],
               ["Child ID", student.childId],
               ["Family ID", student.familyId],
               ["UDISE PEN", student.udisePenNo],

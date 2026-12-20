@@ -10,9 +10,13 @@ const emptySettings = {
   shortName: "",
   prePrimarySchoolName: "",
   primarySchoolName: "",
+  diseCode: "",
+  schoolCode: "",
+  defaultMedium: "ENGLISH",
   logoUrl: "",
   address: "",
   city: "",
+  district: "",
   state: "",
   pinCode: "",
   phone: "",
@@ -183,6 +187,9 @@ function SchoolSettingsPage() {
             <Field label="Short name" value={form.shortName} onChange={(value) => updateForm("shortName", value)} />
             <Field label="School name till UKG" value={form.prePrimarySchoolName} onChange={(value) => updateForm("prePrimarySchoolName", value)} />
             <Field label="School name from Class 1 onward" value={form.primarySchoolName} onChange={(value) => updateForm("primarySchoolName", value)} />
+            <Field label="DISE code" value={form.diseCode} onChange={(value) => updateForm("diseCode", value)} />
+            <Field label="School code" value={form.schoolCode} onChange={(value) => updateForm("schoolCode", value)} />
+            <Field label="Default medium" value={form.defaultMedium} onChange={(value) => updateForm("defaultMedium", value)} />
             <AcademicYearSelect className="field" value={form.academicYear} onChange={(value) => updateForm("academicYear", value)} />
             <label className="field logo-upload-field">
               <span>School logo</span>
@@ -203,6 +210,7 @@ function SchoolSettingsPage() {
 
           <div className="form-grid single">
             <Field label="Address" value={form.address} onChange={(value) => updateForm("address", value)} />
+            <Field label="District" value={form.district} onChange={(value) => updateForm("district", value)} />
             <Field label="City" value={form.city} onChange={(value) => updateForm("city", value)} />
             <Field label="State" value={form.state} onChange={(value) => updateForm("state", value)} />
           </div>

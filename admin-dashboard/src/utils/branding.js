@@ -1,9 +1,29 @@
+import bellaMenteLogoUrl from "../../bella_mente_pre_schools_logo.jpg";
+import toddlerLogoUrl from "../../toddler_logo.png";
+
 const defaultTitle = "Scholara ERP | School Management Software";
 const defaultIcon = "/favicon.svg";
 
+export function resolveMediaUrl(url = "") {
+  const cleanUrl = String(url || "").trim();
+  if (!cleanUrl) return "";
+  if (/^(https?:|data:|blob:)/i.test(cleanUrl)) return cleanUrl;
+
+  const apiBase = String(import.meta.env.VITE_API_BASE_URL || "").trim();
+  if (cleanUrl.startsWith("/uploads/") && /^https?:\/\//i.test(apiBase)) {
+    try {
+      return `${new URL(apiBase).origin}${cleanUrl}`;
+    } catch {
+      return cleanUrl;
+    }
+  }
+
+  return cleanUrl;
+}
+
 export function applySchoolBranding(settings = {}) {
   const schoolName = String(settings.schoolName || settings.shortName || "").trim();
-  const logoUrl = String(settings.logoUrl || "").trim();
+  const logoUrl = resolveMediaUrl(settings.logoUrl || "");
 
   document.title = schoolName ? `${schoolName} | School Management` : defaultTitle;
   setFavicon(logoUrl || defaultIcon);
@@ -21,6 +41,26 @@ export function getSchoolNameForClass(settings = {}, className = "") {
   }
 
   return defaultName;
+}
+
+export function getSchoolLogoForClass(settings = {}, className = "", overrideSchoolName = "") {
+  const schoolName = cleanSchoolName(overrideSchoolName) || getSchoolNameForClass(settings, className);
+  const normalizedName = `${schoolName} ${className}`.toLowerCase();
+  const settingsLogo = resolveMediaUrl(settings.logoUrl || "");
+
+  if (normalizedName.includes("savvy") || normalizedName.includes("toddler")) {
+    return toddlerLogoUrl;
+  }
+  if (
+    normalizedName.includes("bella") ||
+    normalizedName.includes("mente") ||
+    normalizedName.includes("pre school") ||
+    normalizedName.includes("preschool")
+  ) {
+    return bellaMenteLogoUrl;
+  }
+
+  return settingsLogo || toddlerLogoUrl;
 }
 
 function setFavicon(iconUrl) {

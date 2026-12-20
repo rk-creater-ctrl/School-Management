@@ -1,18 +1,29 @@
 import { useEffect, useMemo, useState } from "react";
-import { BadgeCheck, FileText, IdCard, Printer, ScrollText, Upload, Users } from "lucide-react";
-import { erpAPI, studentsAPI } from "../api";
-import { getSchoolNameForClass } from "../utils/branding";
+import { BadgeCheck, FileText, IdCard, Printer, ScrollText, Trash2, Upload, Users } from "lucide-react";
+import { erpAPI, studentsAPI, uploadsAPI } from "../api";
+import MarksheetTemplate from "../components/MarksheetTemplate";
+import { getSchoolNameForClass, resolveMediaUrl } from "../utils/branding";
+import { calculateMarksheetTotals, normalizeSubjectRow } from "../utils/marksheet";
 
-const defaultSubjects = [
-  { subject: "", marks: "", max: "" },
-  { subject: "", marks: "", max: "" },
-  { subject: "", marks: "", max: "" },
-  { subject: "", marks: "", max: "" },
-  { subject: "", marks: "", max: "" },
-];
+const createDefaultMarksheetSubject = () => ({
+  subjectCode: "",
+  name: "",
+  theoryMax: "75",
+  practicalMax: "25",
+  theoryMin: "25",
+  practicalMin: "8",
+  theory: "",
+  practical: "",
+  quarterlyWeight: "",
+  halfYearlyWeight: "",
+  remark: "",
+});
+
+const defaultSubjects = Array.from({ length: 6 }, createDefaultMarksheetSubject);
 
 function DocumentsPage() {
   const [activeTab, setActiveTab] = useState("marksheet");
+  const [marksheetPhoto, setMarksheetPhoto] = useState("");
   const [idPhoto, setIdPhoto] = useState("");
   const [parentPhoto, setParentPhoto] = useState("");
   const [schoolSettings, setSchoolSettings] = useState({});
@@ -29,7 +40,18 @@ function DocumentsPage() {
     dob: "",
     studentCode: "",
     className: "",
+    section: "",
     rollNo: "",
+    sNo: "",
+    enrolmentNo: "",
+    sssmid: "",
+    apaarId: "",
+    scholarNo: "",
+    schoolCode: "",
+    diseCode: "",
+    medium: "ENGLISH",
+    envGrade: "",
+    examMonth: "",
     address: "",
     parentName: "",
     parentRelation: "Father",
@@ -62,17 +84,7 @@ function DocumentsPage() {
     };
   }, []);
 
-  const totals = useMemo(() => {
-    const obtained = subjects.reduce((sum, row) => sum + Number(row.marks || 0), 0);
-    const maximum = subjects.reduce((sum, row) => sum + Number(row.max || 0), 0);
-    const percent = maximum ? (obtained / maximum) * 100 : 0;
-    return {
-      obtained,
-      maximum,
-      percent,
-      grade: percent >= 90 ? "A+" : percent >= 75 ? "A" : percent >= 60 ? "B" : percent >= 45 ? "C" : "D",
-    };
-  }, [subjects]);
+  const totals = useMemo(() => calculateMarksheetTotals(subjects), [subjects]);
   const printedSchoolName = useMemo(
     () => student.schoolName.trim() || getSchoolNameForClass(schoolSettings, student.className),
     [schoolSettings, student.className, student.schoolName]
@@ -100,37 +112,71 @@ function DocumentsPage() {
       dob: saved.dob ? String(saved.dob).slice(0, 10) : "",
       studentCode: saved.studentCode || saved.admissionNo || "",
       className: saved.className || "",
+      section: saved.section || "",
       rollNo: saved.rollNo || "",
+      enrolmentNo: saved.enrolmentNo || saved.admissionNo || "",
+      sssmid: saved.sssmid || saved.childId || "",
+      apaarId: saved.apaarId || "",
+      scholarNo: saved.scholarNo || saved.studentCode || "",
+      medium: saved.medium || schoolSettings.defaultMedium || current.medium || "ENGLISH",
       address: saved.address || "",
       parentName: saved.guardian?.name || saved.fatherName || saved.motherName || "",
       parentRelation: saved.guardian?.relation || "Father",
       parentMobile: saved.guardian?.phone || saved.mobileNo || "",
     }));
+    setMarksheetPhoto(saved.photoUrl || "");
   }
 
   function selectSavedResult(resultId) {
     setSelectedResultId(resultId);
     const result = savedResults.find((item) => String(item._id || item.id) === resultId);
     if (!result) return;
-    setStudent((current) => ({ ...current, examName: result.payload.examName || "", academicYear: result.payload.academicYear || "" }));
-    setSubjects((result.payload.subjects || []).map((row) => ({
-      subject: row.name,
-      theory: row.theory,
-      theoryMax: row.theoryMax,
-      written: row.written,
-      writtenMax: row.writtenMax,
-      passingMarks: row.passingMarks,
-      marks: Number(row.theory || 0) + Number(row.written || 0),
-      max: Number(row.theoryMax || 0) + Number(row.writtenMax || 0),
-    })));
+    const meta = result.payload?.meta || {};
+    setStudent((current) => ({
+      ...current,
+      examName: result.payload.examName || "",
+      examMonth: meta.examMonth || current.examMonth || "",
+      academicYear: result.payload.academicYear || "",
+      sNo: meta.sNo ?? current.sNo,
+      medium: meta.medium || current.medium,
+      envGrade: meta.envGrade ?? current.envGrade,
+    }));
+    if (meta.studentPhotoUrl) {
+      setMarksheetPhoto(meta.studentPhotoUrl);
+    }
+    setSubjects((result.payload.subjects || []).map((row) => normalizeSubjectRow(row)));
   }
 
   function updateSubject(index, field, value) {
-    setSubjects((current) => current.map((row, rowIndex) => (rowIndex === index ? { ...row, [field]: value } : row)));
+    setSubjects((current) =>
+      current.map((row, rowIndex) => {
+        if (rowIndex !== index) return row;
+        const next = { ...row, [field]: value };
+        if (field === "practical") next.written = value;
+        if (field === "practicalMax") next.writtenMax = value;
+        return next;
+      })
+    );
   }
 
   function addSubject() {
-    setSubjects((current) => [...current, { subject: "", marks: "", max: "" }]);
+    setSubjects((current) => [...current, createDefaultMarksheetSubject()]);
+  }
+
+  function removeSubject(index) {
+    setSubjects((current) => current.filter((_, rowIndex) => rowIndex !== index));
+  }
+
+  async function handleMarksheetPhoto(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      const res = await uploadsAPI.profilePhoto(file);
+      setMarksheetPhoto(res.data?.fileUrl || URL.createObjectURL(file));
+    } catch {
+      setMarksheetPhoto(URL.createObjectURL(file));
+    }
   }
 
   function handlePhoto(event, setPhoto) {
@@ -199,7 +245,38 @@ function DocumentsPage() {
 
           {activeTab === "marksheet" && (
             <>
-              <label className="field">
+              <div className="form-grid" style={{ marginTop: 12 }}>
+                <Field label="Exam month / label" value={student.examMonth} onChange={(value) => updateStudent("examMonth", value)} />
+                <Field label="Academic session" value={student.academicYear} onChange={(value) => updateStudent("academicYear", value)} />
+                <Field label="Section" value={student.section} onChange={(value) => updateStudent("section", value)} />
+                <Field label="S. No." value={student.sNo} onChange={(value) => updateStudent("sNo", value)} />
+                <Field label="Enrolment No." value={student.enrolmentNo} onChange={(value) => updateStudent("enrolmentNo", value)} />
+                <Field label="SSSMID" value={student.sssmid} onChange={(value) => updateStudent("sssmid", value)} />
+                <Field label="APPAR ID" value={student.apaarId} onChange={(value) => updateStudent("apaarId", value)} />
+                <Field label="Scholar No." value={student.scholarNo} onChange={(value) => updateStudent("scholarNo", value)} />
+                <Field label="DISE Code" value={student.diseCode} onChange={(value) => updateStudent("diseCode", value)} />
+                <Field label="School Code" value={student.schoolCode} onChange={(value) => updateStudent("schoolCode", value)} />
+                <Field label="Medium" value={student.medium} onChange={(value) => updateStudent("medium", value)} />
+                <Field label="Env. Edu. Grade" value={student.envGrade} onChange={(value) => updateStudent("envGrade", value)} />
+              </div>
+
+              <label className="upload-strip">
+                <Upload size={17} />
+                <span>{marksheetPhoto ? "Change student photo" : "Upload student photo"}</span>
+                <input type="file" accept="image/*" onChange={handleMarksheetPhoto} />
+              </label>
+              {marksheetPhoto && (
+                <div style={{ marginTop: 8, display: "flex", alignItems: "center", gap: 10 }}>
+                  <img
+                    src={resolveMediaUrl(marksheetPhoto)}
+                    alt="Student"
+                    style={{ width: 46, height: 52, objectFit: "cover", borderRadius: 6, border: "1px solid var(--line)" }}
+                  />
+                  <button className="ghost-button" type="button" onClick={() => setMarksheetPhoto("")}>Remove photo</button>
+                </div>
+              )}
+
+              <label className="field" style={{ marginTop: 12 }}>
                 <span>Saved marksheet</span>
                 <select value={selectedResultId} disabled={!selectedStudentId} onChange={(event) => selectSavedResult(event.target.value)}>
                   <option value="">Select saved exam result</option>
@@ -211,14 +288,23 @@ function DocumentsPage() {
                   <span className="eyebrow">Marks</span>
                   <h3>Subjects</h3>
                 </div>
-                <button className="ghost-button" onClick={addSubject}>Add</button>
+                <button className="ghost-button" type="button" onClick={addSubject}>Add</button>
               </div>
               <div className="subject-editor">
                 {subjects.map((row, index) => (
-                  <div className="subject-row" key={index}>
-                    <input value={row.subject} onChange={(event) => updateSubject(index, "subject", event.target.value)} placeholder="Subject" />
-                    <input value={row.marks} onChange={(event) => updateSubject(index, "marks", event.target.value)} placeholder="Marks" type="number" />
-                    <input value={row.max} onChange={(event) => updateSubject(index, "max", event.target.value)} placeholder="Max" type="number" />
+                  <div className="subject-row-marksheet" key={index}>
+                    <input value={row.subjectCode || ""} onChange={(event) => updateSubject(index, "subjectCode", event.target.value)} placeholder="Code" />
+                    <input value={row.name ?? row.subject ?? ""} onChange={(event) => updateSubject(index, "name", event.target.value)} placeholder="Subject" />
+                    <input value={row.theoryMax ?? ""} onChange={(event) => updateSubject(index, "theoryMax", event.target.value)} placeholder="Max TH" type="number" />
+                    <input value={row.practicalMax ?? ""} onChange={(event) => updateSubject(index, "practicalMax", event.target.value)} placeholder="Max PR" type="number" />
+                    <input value={row.theoryMin ?? ""} onChange={(event) => updateSubject(index, "theoryMin", event.target.value)} placeholder="Min TH" type="number" />
+                    <input value={row.practicalMin ?? ""} onChange={(event) => updateSubject(index, "practicalMin", event.target.value)} placeholder="Min PR" type="number" />
+                    <input value={row.theory ?? ""} onChange={(event) => updateSubject(index, "theory", event.target.value)} placeholder="TH Obt" type="number" step="any" />
+                    <input value={row.practical ?? ""} onChange={(event) => updateSubject(index, "practical", event.target.value)} placeholder="PR (I)" type="number" step="any" />
+                    <input value={row.quarterlyWeight ?? ""} onChange={(event) => updateSubject(index, "quarterlyWeight", event.target.value)} placeholder="5% Qtr" type="number" step="0.01" />
+                    <input value={row.halfYearlyWeight ?? ""} onChange={(event) => updateSubject(index, "halfYearlyWeight", event.target.value)} placeholder="5% HY" type="number" step="0.01" />
+                    <input value={row.remark ?? ""} onChange={(event) => updateSubject(index, "remark", event.target.value)} placeholder="Remark" />
+                    <button className="icon-button" type="button" onClick={() => removeSubject(index)} aria-label="Remove subject"><Trash2 size={14} /></button>
                   </div>
                 ))}
               </div>
@@ -269,7 +355,13 @@ function DocumentsPage() {
 
         <main className="document-preview">
           {activeTab === "marksheet" ? (
-            <Marksheet student={documentStudent} subjects={subjects} totals={totals} />
+            <Marksheet
+              student={documentStudent}
+              subjects={subjects}
+              totals={totals}
+              settings={schoolSettings}
+              photo={marksheetPhoto}
+            />
           ) : activeTab === "idcard" ? (
             <IdCardPreview student={documentStudent} photo={idPhoto} />
           ) : activeTab === "parentcard" ? (
@@ -292,54 +384,29 @@ function Field({ label, value, onChange, type = "text", maxLength }) {
   );
 }
 
-function Marksheet({ student, subjects, totals }) {
+function Marksheet({ student, subjects, totals, settings, photo }) {
   return (
-    <article className="marksheet-paper print-area">
-      <header className="document-header">
-        <BadgeCheck size={34} />
-        <div>
-          <h2>{student.schoolName}</h2>
-          <p>{student.examName} | {student.academicYear}</p>
-        </div>
-      </header>
-      <div className="document-meta">
-        <span>Name: <strong>{student.name}</strong></span>
-        <span>Father: <strong>{student.fatherName}</strong></span>
-        <span>Class: <strong>{student.className}</strong></span>
-        <span>Roll No: <strong>{student.rollNo}</strong></span>
-        <span>Student Code: <strong>{student.studentCode}</strong></span>
-        <span>DOB: <strong>{student.dob}</strong></span>
-      </div>
-      <table className="document-table">
-        <thead>
-          <tr>
-            <th>Subject</th>
-            <th>Theory</th>
-            <th>Written</th>
-            <th>Total</th>
-            <th>Pass Marks</th>
-            <th>Result</th>
-          </tr>
-        </thead>
-        <tbody>
-          {subjects.map((row, index) => (
-            <tr key={index}>
-              <td>{row.subject || "-"}</td>
-              <td>{row.theory !== undefined ? `${row.theory || 0}/${row.theoryMax || 0}` : "-"}</td>
-              <td>{row.written !== undefined ? `${row.written || 0}/${row.writtenMax || 0}` : "-"}</td>
-              <td>{row.marks || 0}/{row.max || 0}</td>
-              <td>{row.passingMarks || Math.ceil(Number(row.max || 0) * 0.33)}</td>
-              <td>{Number(row.marks || 0) >= Number(row.passingMarks || Number(row.max || 0) * 0.33) ? "Pass" : "Fail"}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <footer className="document-footer">
-        <span>Total: <strong>{totals.obtained}/{totals.maximum}</strong></span>
-        <span>Percentage: <strong>{totals.percent.toFixed(1)}%</strong></span>
-        <span>Grade: <strong>{totals.grade}</strong></span>
-      </footer>
-    </article>
+    <MarksheetTemplate
+      student={student}
+      subjects={subjects}
+      totals={totals}
+      settings={settings}
+      meta={{
+        schoolName: student.schoolName,
+        studentPhotoUrl: photo,
+        sNo: student.sNo,
+        examMonth: student.examMonth || student.examName,
+        academicYear: student.academicYear,
+        diseCode: student.diseCode,
+        schoolCode: student.schoolCode,
+        medium: student.medium,
+        envGrade: student.envGrade,
+        enrolmentNo: student.enrolmentNo,
+        sssmid: student.sssmid,
+        apaarId: student.apaarId,
+        scholarNo: student.scholarNo,
+      }}
+    />
   );
 }
 

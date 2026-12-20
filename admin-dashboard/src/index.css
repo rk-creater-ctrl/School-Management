@@ -154,6 +154,9 @@
   grid-template-columns: minmax(150px, 1.4fr) repeat(3, minmax(100px, .75fr)) 38px;
   gap: 8px;
 }
+.exam-subject-row.exam-subject-row-6 {
+  grid-template-columns: 82px minmax(140px, 1.5fr) repeat(4, minmax(72px, .7fr)) 38px;
+}
 .exam-subject-row input {
   min-width: 0;
   min-height: 38px;
@@ -163,7 +166,15 @@
   background: rgba(255,255,255,.08);
   padding: 0 10px;
 }
-.result-print-sheet { display: none; }
+.results-preview-section {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  overflow-x: auto;
+}
 .marksheet-signatures { display: flex; justify-content: space-between; margin-top: 70px; }
 .marksheet-signatures span { min-width: 150px; padding-top: 7px; border-top: 1px solid #111; text-align: center; }
 
@@ -171,18 +182,26 @@
   .results-layout { grid-template-columns: 1fr; }
   .results-pickers { grid-template-columns: 1fr; }
   .result-student-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .exam-subject-row { grid-template-columns: 1fr 1fr; }
+  .exam-subject-row,
+  .exam-subject-row.exam-subject-row-6 { grid-template-columns: 1fr 1fr; }
   .exam-subject-row .icon-button { justify-self: start; }
 }
 
 @media print {
+  .results-preview-section {
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    overflow: visible !important;
+  }
   .results-page .result-print-sheet {
     display: block !important;
-    width: 190mm;
-    min-height: 270mm;
+    width: 196mm;
+    min-height: 274mm;
     margin: 0 auto;
     color: #111;
     background: #fff;
+    box-shadow: none !important;
   }
 }
 
@@ -3723,12 +3742,31 @@ option {
   border: 1px solid var(--line);
   border-radius: 8px;
   background: rgba(255,255,255,.05);
+  overflow-x: auto;
 }
 .subject-editor { display: grid; gap: 8px; }
 .subject-row {
   display: grid;
   grid-template-columns: minmax(0, 1.5fr) 84px 84px;
   gap: 8px;
+}
+.subject-row-marksheet {
+  display: grid;
+  grid-template-columns: 58px minmax(110px, 1.6fr) repeat(4, 58px) repeat(4, 62px) 74px 34px;
+  gap: 5px;
+  align-items: center;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.subject-row-marksheet input {
+  min-width: 0;
+  min-height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgba(255,255,255,.08);
+  color: var(--text);
+  padding: 0 6px;
+  font-size: 12px !important;
 }
 .subject-row input {
   min-height: 38px;
@@ -3759,6 +3797,307 @@ option {
   background: #fff;
   border: 1px solid #d1d5db;
   box-shadow: 0 24px 70px rgba(0,0,0,.26);
+}
+.app-shell .official-marksheet {
+  width: min(840px, 100%);
+  margin: 0 auto;
+  padding: 18px;
+  color: #111827;
+  background: #ffffff;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.25);
+  font-family: Arial, Helvetica, sans-serif;
+  line-height: 1.3;
+}
+.app-shell .official-marksheet-frame {
+  border: 1.5px solid #111827;
+  padding: 14px 16px 18px;
+  min-height: 256mm;
+  display: flex;
+  flex-direction: column;
+}
+.app-shell .official-ms-header {
+  display: grid;
+  grid-template-columns: 82px minmax(0, 1fr) 88px;
+  gap: 10px;
+  align-items: start;
+}
+.app-shell .official-ms-logo-wrap {
+  display: flex;
+  justify-content: center;
+  padding-top: 2px;
+}
+.app-shell .official-ms-logo,
+.app-shell .official-ms-logo-fallback {
+  width: 74px;
+  height: 74px;
+  object-fit: contain;
+  border-radius: 50%;
+}
+.app-shell .official-ms-logo-fallback {
+  display: grid;
+  place-items: center;
+  border: 1.5px solid #111827;
+  font-size: 11px;
+  font-weight: 800;
+}
+.app-shell .official-ms-title-block {
+  text-align: center;
+  padding-top: 2px;
+}
+.app-shell .official-ms-title-block h1 {
+  margin: 0 0 6px;
+  font-size: 19px !important;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #111827;
+  line-height: 1.18;
+}
+.app-shell .official-ms-address {
+  margin: 0 0 2px;
+  font-size: 12px !important;
+  font-weight: 700;
+  color: #111827;
+  line-height: 1.3 !important;
+}
+.app-shell .official-ms-district {
+  margin: 0 0 6px;
+  font-size: 12.5px !important;
+  font-weight: 800;
+  color: #111827;
+  line-height: 1.3 !important;
+}
+.app-shell .official-ms-heading {
+  margin: 4px 0 0;
+  font-size: 13.5px !important;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #111827;
+}
+.app-shell .official-ms-photo-card {
+  width: 86px;
+  border: 1.5px solid #111827;
+  background: #ffffff;
+  justify-self: end;
+}
+.app-shell .official-ms-photo-box {
+  width: 100%;
+  height: 92px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 10px;
+}
+.app-shell .official-ms-photo-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.app-shell .official-ms-photo-name {
+  border-top: 1px solid #111827;
+  padding: 2px 3px;
+  font-size: 8.5px;
+  font-weight: 800;
+  text-align: center;
+  color: #111827;
+  line-height: 1.15;
+  word-break: break-word;
+}
+.app-shell .official-ms-submeta {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: end;
+  gap: 10px;
+  margin: 8px 0 6px;
+  font-size: 11.5px;
+  color: #111827;
+}
+.app-shell .official-ms-submeta-left {
+  display: grid;
+  gap: 3px;
+}
+.app-shell .official-ms-exam-month {
+  font-size: 11px;
+  font-weight: 800;
+}
+.app-shell .official-ms-submeta-center {
+  text-align: center;
+}
+.app-shell .official-ms-submeta-right {
+  text-align: right;
+}
+.app-shell .official-ms-id-table,
+.app-shell .official-ms-marks-table,
+.app-shell .official-ms-summary-table {
+  width: 100%;
+  min-width: 0 !important;
+  border-collapse: collapse;
+  color: #111827;
+}
+.app-shell .official-ms-id-table th,
+.app-shell .official-ms-id-table td {
+  border: 1px solid #111827;
+  padding: 4px 5px;
+  text-align: center;
+  color: #111827;
+  font-size: 10.5px !important;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.app-shell .official-ms-id-table th {
+  background: #f1f5f9;
+  font-weight: 700;
+}
+.app-shell .official-ms-id-table td {
+  font-weight: 800;
+  font-size: 11px !important;
+}
+.app-shell .official-ms-personal {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0 10px;
+}
+.app-shell .official-ms-personal-row {
+  display: grid;
+  grid-template-columns: 185px minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+  font-size: 11.5px;
+  color: #111827;
+}
+.app-shell .official-ms-personal-row > span {
+  font-weight: 700;
+}
+.app-shell .official-ms-personal-row > strong {
+  font-weight: 800;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.app-shell .official-ms-dob-words {
+  font-weight: 700;
+}
+.app-shell .official-ms-marks-table {
+  border: 1.5px solid #111827;
+  table-layout: fixed;
+}
+.app-shell .official-ms-marks-table th,
+.app-shell .official-ms-marks-table td {
+  border: 1px solid #111827;
+  padding: 4px 3px;
+  text-align: center;
+  color: #111827;
+  vertical-align: middle;
+  text-transform: none;
+  letter-spacing: 0;
+  word-break: break-word;
+}
+.app-shell .official-ms-marks-table th {
+  background: #eef2f6;
+  font-size: 8.5px !important;
+  font-weight: 800;
+  line-height: 1.18;
+}
+.app-shell .official-ms-marks-table th.official-ms-section-banner {
+  background: #e5e7eb;
+  font-size: 11.5px !important;
+  font-weight: 800;
+  padding: 5px 6px;
+  letter-spacing: 0.03em;
+}
+.app-shell .official-ms-col-subject {
+  text-align: center;
+}
+.app-shell .official-ms-marks-table td {
+  font-size: 11px !important;
+  padding: 5px 4px;
+}
+.app-shell .official-ms-subject-cell {
+  text-align: left !important;
+  font-weight: 800;
+  padding-left: 6px !important;
+}
+.app-shell .official-ms-bold-cell {
+  font-weight: 800;
+}
+.app-shell .official-ms-max-cell {
+  color: #b91c1c !important;
+  font-weight: 800;
+}
+.app-shell .official-ms-total-row td {
+  font-weight: 800;
+  background: #f8fafc;
+}
+.app-shell .official-ms-summary-table {
+  margin-top: 10px;
+  border: 1.5px solid #111827;
+}
+.app-shell .official-ms-summary-table th,
+.app-shell .official-ms-summary-table td {
+  border: 1px solid #111827;
+  padding: 5px 6px;
+  text-align: center;
+  color: #111827;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.app-shell .official-ms-summary-table th {
+  background: #eef2f6;
+  font-size: 9px !important;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.app-shell .official-ms-summary-table td {
+  font-size: 11.5px !important;
+}
+.app-shell .official-ms-words-cell {
+  text-align: left !important;
+  padding: 5px 8px !important;
+  font-size: 11px !important;
+}
+.app-shell .official-ms-words-cell span {
+  font-weight: 800;
+}
+.app-shell .official-ms-signatures {
+  margin-top: auto;
+  padding-top: 44px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 14px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #111827;
+}
+.app-shell .official-ms-sign-col {
+  text-align: center;
+}
+.app-shell .official-ms-sign-col:first-child {
+  text-align: left;
+}
+.app-shell .official-ms-principal-col {
+  text-align: right;
+  display: grid;
+  gap: 14px;
+}
+.app-shell .official-ms-seal-text {
+  text-align: center;
+  line-height: 1.2;
+}
+.app-shell .official-ms-seal-text strong {
+  display: block;
+  font-size: 12.5px;
+}
+.app-shell .official-ms-seal-text div {
+  font-size: 10.5px;
+  font-weight: 800;
+}
+.app-shell .official-ms-seal-text small {
+  display: block;
+  font-size: 9.5px !important;
+  font-weight: 700;
 }
 .document-header {
   display: flex;
@@ -4257,10 +4596,21 @@ td { color: var(--text); }
 
 @media print {
   body { background: white; }
+  .app-shell { display: block !important; min-height: auto !important; background: white !important; }
   .sidebar, .topbar, .no-print { display: none !important; }
-  .main-frame, .content-panel, .document-preview { display: block; padding: 0; margin: 0; width: 100%; border: 0; background: white; }
+  .main-frame, .content-panel, .document-preview { display: block; padding: 0; margin: 0; width: 100%; border: 0; background: white; overflow: visible !important; }
   .print-area, .receipt-a4-page, .receipt-print-area { box-shadow: none; margin: 0 auto; }
-  .results-page .result-print-sheet { display: block !important; width: 190mm; min-height: 270mm; color: #111; background: #fff; }
+  .results-page .result-print-sheet { display: block !important; width: 196mm; min-height: 274mm; color: #111; background: #fff; }
+  .app-shell .official-marksheet {
+    width: 196mm !important;
+    padding: 0 !important;
+    margin: 0 auto !important;
+    box-shadow: none !important;
+  }
+  .app-shell .official-marksheet-frame {
+    min-height: 274mm;
+    padding: 8mm 7mm 9mm;
+  }
   .modal-backdrop { position: static; display: block; padding: 0; background: white; }
   .receipt-modal { width: 100%; max-height: none; overflow: visible; padding: 0; border: 0; background: white; }
   body.receipt-printing .app-shell {

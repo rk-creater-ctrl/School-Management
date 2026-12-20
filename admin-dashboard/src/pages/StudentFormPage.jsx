@@ -2,7 +2,8 @@
 /* eslint-disable react-hooks/immutability */
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
-import { studentsAPI } from "../api";
+import { studentsAPI, uploadsAPI } from "../api";
+import { resolveMediaUrl } from "../utils/branding";
 import { requireSuperadminPassword } from "../utils/superadminGuard";
 
 function StudentFormPage() {
@@ -20,6 +21,11 @@ function StudentFormPage() {
     classId: "",
     section: "",
     rollNo: "",
+    medium: "",
+    enrolmentNo: "",
+    scholarNo: "",
+    sssmid: "",
+    photoUrl: "",
     house: "",
     status: "active",
 
@@ -81,6 +87,11 @@ function StudentFormPage() {
         classId: s.classId || "",
         section: s.section || "",
         rollNo: s.rollNo || "",
+        medium: s.medium || "",
+        enrolmentNo: s.enrolmentNo || "",
+        scholarNo: s.scholarNo || "",
+        sssmid: s.sssmid || "",
+        photoUrl: s.photoUrl || "",
         house: s.house || "",
         status: s.status || "active",
 
@@ -342,6 +353,84 @@ function StudentFormPage() {
 
           <Field label="Roll no." name="rollNo">
             <input type="text" name="rollNo" value={form.rollNo} onChange={handleChange} style={inputStyle} />
+          </Field>
+
+          <Field label="Enrolment No" name="enrolmentNo">
+            <input type="text" name="enrolmentNo" value={form.enrolmentNo} onChange={handleChange} style={inputStyle} />
+          </Field>
+
+          <Field label="Scholar No" name="scholarNo">
+            <input type="text" name="scholarNo" value={form.scholarNo} onChange={handleChange} style={inputStyle} />
+          </Field>
+
+          <Field label="SSSMID" name="sssmid">
+            <input type="text" name="sssmid" value={form.sssmid} onChange={handleChange} style={inputStyle} />
+          </Field>
+
+          <Field label="Medium" name="medium">
+            <input type="text" name="medium" value={form.medium} onChange={handleChange} style={inputStyle} placeholder="e.g. ENGLISH" />
+          </Field>
+
+          <Field label="Student photo" name="photoUrl" fullWidth>
+            <div style={{ display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+              <div
+                style={{
+                  width: 72,
+                  height: 84,
+                  borderRadius: 8,
+                  overflow: "hidden",
+                  border: "1px solid rgba(148,163,184,0.5)",
+                  background: "rgba(15,23,42,0.85)",
+                  display: "grid",
+                  placeItems: "center",
+                  color: "#9ca3af",
+                  fontSize: 11,
+                }}
+              >
+                {form.photoUrl ? (
+                  <img
+                    src={resolveMediaUrl(form.photoUrl)}
+                    alt={form.name || "Student"}
+                    style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                  />
+                ) : (
+                  <span>No photo</span>
+                )}
+              </div>
+              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                <input
+                  id="photoUrl"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (!file) return;
+                    if (!file.type.startsWith("image/")) {
+                      setError("Please select a valid image file (JPG, PNG, WebP, GIF).");
+                      return;
+                    }
+                    try {
+                      setError("");
+                      const res = await uploadsAPI.profilePhoto(file);
+                      setForm((prev) => ({ ...prev, photoUrl: res.data?.fileUrl || "" }));
+                    } catch (err) {
+                      setError(err.response?.data?.error || "Failed to upload student photo.");
+                    }
+                  }}
+                  style={{ ...inputStyle, width: "auto" }}
+                />
+                {form.photoUrl && (
+                  <button
+                    type="button"
+                    className="ghost-button"
+                    onClick={() => setForm((prev) => ({ ...prev, photoUrl: "" }))}
+                  >
+                    Remove photo
+                  </button>
+                )}
+              </div>
+            </div>
           </Field>
 
           <Field label="House" name="house">
