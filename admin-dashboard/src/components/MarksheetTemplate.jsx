@@ -28,12 +28,12 @@ function MarksheetTemplate({
     meta.studentPhotoUrl || student.photoUrl || student.profilePhotoUrl || ""
   );
 
-  const addressLine =
-    String(meta.address || "").trim() ||
-    [settings.address, settings.city, settings.state]
-      .map((item) => String(item || "").trim())
-      .filter(Boolean)
-      .join(" ");
+  const baseAddress = String(meta.address || settings.address || "").trim();
+  const normalizedBaseAddress = baseAddress.toLowerCase();
+  const extraParts = [settings.city, settings.state]
+    .map((item) => String(item || "").trim())
+    .filter((item) => item && !normalizedBaseAddress.includes(item.toLowerCase()));
+  const addressLine = [baseAddress, ...extraParts].filter(Boolean).join(", ");
 
   const districtValue = String(meta.district || settings.district || settings.city || "").trim();
   const districtLine = districtValue
@@ -76,10 +76,6 @@ function MarksheetTemplate({
   const dobWords = dateToWords(dobValue);
 
   const computed = providedTotals?.rows ? providedTotals : calculateMarksheetTotals(subjects);
-  const shortFooterAddress = [settings.city || districtValue, settings.state]
-    .map((item) => String(item || "").trim())
-    .filter(Boolean)
-    .join(", ");
 
   const studentDisplayName = String(student.name || "").trim().toUpperCase();
 
@@ -187,18 +183,18 @@ function MarksheetTemplate({
 
         <table className="official-ms-marks-table">
           <colgroup>
-            <col style={{ width: "17%" }} />
-            <col style={{ width: "5.5%" }} />
-            <col style={{ width: "5.5%" }} />
-            <col style={{ width: "5.5%" }} />
-            <col style={{ width: "5.5%" }} />
-            <col style={{ width: "8%" }} />
-            <col style={{ width: "8%" }} />
+            <col style={{ width: "16%" }} />
+            <col style={{ width: "5%" }} />
+            <col style={{ width: "5%" }} />
+            <col style={{ width: "5%" }} />
+            <col style={{ width: "5%" }} />
             <col style={{ width: "8.5%" }} />
-            <col style={{ width: "8.5%" }} />
-            <col style={{ width: "5.5%" }} />
+            <col style={{ width: "9%" }} />
+            <col style={{ width: "10%" }} />
+            <col style={{ width: "10%" }} />
+            <col style={{ width: "5%" }} />
+            <col style={{ width: "6.5%" }} />
             <col style={{ width: "7%" }} />
-            <col style={{ width: "7.5%" }} />
             <col style={{ width: "8%" }} />
           </colgroup>
           <thead>
@@ -376,11 +372,6 @@ function MarksheetTemplate({
             <span>Signature of Exam Incharge</span>
           </div>
           <div className="official-ms-sign-col official-ms-principal-col">
-            <div className="official-ms-seal-text">
-              <strong>Principal</strong>
-              <div>{schoolName}</div>
-              {shortFooterAddress && <small>{shortFooterAddress}</small>}
-            </div>
             <span>Seal and Signature of Principal</span>
           </div>
         </footer>
