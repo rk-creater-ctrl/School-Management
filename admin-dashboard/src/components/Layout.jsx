@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   Bell,
@@ -98,10 +98,12 @@ function AdminLayout() {
   const [collapsed, setCollapsed] = useState(false);
   const [currentUser, setCurrentUser] = useState(getStoredUser);
   const [notifications, setNotifications] = useState([]);
+  const mainFrameRef = useRef(null);
   const navigate = useNavigate();
   const location = useLocation();
 
   useEffect(() => {
+    mainFrameRef.current?.scrollTo({ top: 0, left: 0, behavior: "auto" });
     window.scrollTo({ top: 0, left: 0, behavior: "auto" });
   }, [location.pathname]);
 
@@ -158,9 +160,17 @@ function AdminLayout() {
 
   return (
     <div className="app-shell theme-dark">
-      <button className="mobile-menu-button" onClick={() => setSidebarOpen(true)} aria-label="Open navigation">
+      <button className="mobile-menu-button no-print" onClick={() => setSidebarOpen(true)} aria-label="Open navigation">
         <Menu size={20} />
       </button>
+
+      {sidebarOpen && (
+        <div
+          className="sidebar-backdrop no-print"
+          onClick={() => setSidebarOpen(false)}
+          aria-hidden="true"
+        />
+      )}
 
       <aside className={`sidebar ${sidebarOpen ? "open" : ""} ${collapsed ? "collapsed" : ""}`}>
         <div className="brand-row">
@@ -200,7 +210,7 @@ function AdminLayout() {
         </div>
       </aside>
 
-      <div className="main-frame">
+      <div className="main-frame" ref={mainFrameRef}>
         <header className="topbar">
           <div>
             <span className="eyebrow">{currentUser.academicYear}</span>

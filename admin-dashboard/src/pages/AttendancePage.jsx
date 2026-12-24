@@ -301,7 +301,8 @@ function AttendancePage() {
             style={{
               borderRadius: 16,
               border: "1px solid rgba(148,163,184,0.45)",
-              overflow: "hidden",
+              overflowX: "auto",
+              WebkitOverflowScrolling: "touch",
               background:
                 "linear-gradient(145deg, rgba(15,23,42,0.98), rgba(15,23,42,0.92))",
               boxShadow: "0 18px 45px rgba(15,23,42,0.9)",

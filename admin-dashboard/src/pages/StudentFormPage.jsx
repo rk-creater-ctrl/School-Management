@@ -418,7 +418,7 @@ function StudentFormPage() {
                       setError(err.response?.data?.error || "Failed to upload student photo.");
                     }
                   }}
-                  style={{ ...inputStyle, width: "auto" }}
+                  style={{ ...inputStyle, width: "100%", maxWidth: 320 }}
                 />
                 {form.photoUrl && (
                   <button

@@ -1511,7 +1511,7 @@ function LegacyReceiptModal({ onClose, receipt, student }) {
                       key={row.id}
                       style={{
                         display: "grid",
-                        gridTemplateColumns: "1fr 160px 40px",
+                        gridTemplateColumns: "minmax(0, 1fr) minmax(88px, 120px) 38px",
                         gap: 8,
                         marginBottom: 8,
                         alignItems: "center",
@@ -2937,7 +2937,7 @@ function ReceiptModal({ onClose, receipt, student }) {
                       key={row.id}
                       style={{
                         display: "grid",
-                        gridTemplateColumns: "1fr 160px 40px",
+                        gridTemplateColumns: "minmax(0, 1fr) minmax(88px, 120px) 38px",
                         gap: 8,
                         marginBottom: 8,
                         alignItems: "center",
