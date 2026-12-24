@@ -11,9 +11,17 @@ const { filterStudentsForUser, getRole, hasAnyRole, hasPermission } = require('.
 
 const modulePermissions = {
   admissions: { view: 'admissions.view', manage: 'admissions.manage' },
+  reception: { view: 'admissions.view', manage: 'admissions.manage' },
+  studentConfig: { view: 'students.view', manage: 'students.manage' },
+  feesConfig: { view: 'fees.view', manage: 'fees.manage' },
+  expenses: { view: 'fees.view', manage: 'fees.manage' },
   staff: { view: 'staff.view', manage: 'staff.manage' },
+  staffConfig: { view: 'staff.view', manage: 'staff.manage' },
   payroll: { view: 'staff.view', manage: 'staff.manage' },
+  payrollHeads: { view: 'staff.view', manage: 'staff.manage' },
   staffAttendance: { view: 'staff_attendance.view', manage: 'staff_attendance.manage' },
+  leave: { view: 'attendance.view', manage: 'attendance.manage' },
+  academics: { view: 'classes.view', manage: 'classes.manage' },
   exams: { view: 'exams.view', manage: 'exams.manage' },
   results: { view: 'reports.view', manage: 'reports.manage' },
   timetable: { view: 'classes.view', manage: 'classes.manage' },

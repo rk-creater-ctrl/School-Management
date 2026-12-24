@@ -32,6 +32,11 @@ import TransportStudentRecordPage from "./pages/TransportStudentRecordPage";
 import TransportVehicleDetailPage from "./pages/TransportVehicleDetailPage";
 import WebsiteLeadsPage from "./pages/WebsiteLeadsPage";
 import ResultsPage from "./pages/ResultsPage";
+import StudentToolsPage from "./pages/StudentToolsPage";
+import StaffToolsPage from "./pages/StaffToolsPage";
+import SalaryToolsPage from "./pages/SalaryToolsPage";
+import FeesConfigPage from "./pages/FeesConfigPage";
+import OperationsHubPage from "./pages/OperationsHubPage";
 import { authAPI, erpAPI } from "./api";
 import { allRoles, canUseRole, getStoredUser, hasSession, moduleRoles } from "./permissions";
 import { applySchoolBranding } from "./utils/branding";
@@ -63,6 +68,7 @@ function App() {
         <Route index element={<RequireRole roles={allRoles}><DashboardPage /></RequireRole>} />
         <Route path="/students" element={<RequireRole roles={["students.view"]}><StudentsPage /></RequireRole>} />
         <Route path="/students/new" element={<RequireRole roles={["students.create", "students.manage"]}><StudentFormPage /></RequireRole>} />
+        <Route path="/students/tools/:tool" element={<RequireRole roles={["students.view"]}><StudentToolsPage /></RequireRole>} />
         <Route path="/students/:id/edit" element={<RequireRole roles={["students.edit", "students.manage"]}><StudentFormPage /></RequireRole>} />
         <Route path="/students/:id" element={<RequireRole roles={["students.view"]}><StudentProfilePage /></RequireRole>} />
         <Route path="/classes" element={<RequireRole roles={["classes.view"]}><ClassesPage /></RequireRole>} />
@@ -72,11 +78,16 @@ function App() {
         <Route path="/teacher/*" element={<RequireRole roles={["teachers.view"]}><TeacherWorkspacePage /></RequireRole>} />
         <Route path="fees" element={<RequireRole roles={["fees.view"]}><FeesPage /></RequireRole>} />
         <Route path="fees/collections" element={<RequireRole roles={["fees.manage"]}><FeeCollectionsPage /></RequireRole>} />
+        <Route path="fees/manage/:section" element={<RequireRole roles={["fees.view"]}><FeesConfigPage /></RequireRole>} />
         <Route path="fees/:studentId/:year" element={<RequireRole roles={["fees.view"]}><FeeDetailPage /></RequireRole>} />
         <Route path="attendance" element={<RequireRole roles={["attendance.view"]}><AttendancePage /></RequireRole>} />
         <Route path="attendance/:studentId" element={<RequireRole roles={["attendance.view"]}><AttendanceDetailPage /></RequireRole>} />
         <Route path="staff" element={<RequireRole roles={["staff.view"]}><StaffDirectoryPage /></RequireRole>} />
+        <Route path="staff/tools/:tool" element={<RequireRole roles={["staff.view"]}><StaffToolsPage /></RequireRole>} />
+        <Route path="salary/:tool" element={<RequireRole roles={["staff.view"]}><SalaryToolsPage /></RequireRole>} />
         <Route path="staff-attendance" element={<RequireRole roles={["staff_attendance.view"]}><StaffAttendancePage /></RequireRole>} />
+        <Route path="erp/:section" element={<RequireRole roles={allRoles}><OperationsHubPage mode="erp" /></RequireRole>} />
+        <Route path="reports/:reportType" element={<RequireRole roles={["students.view", "attendance.view", "reports.view"]}><OperationsHubPage mode="reports" /></RequireRole>} />
         <Route path="documents" element={<RequireRole roles={["documents.view"]}><DocumentsPage /></RequireRole>} />
         <Route path="results" element={<RequireRole roles={["exams.view"]}><ResultsPage /></RequireRole>} />
         <Route path="notices" element={<RequireRole roles={["notices.view"]}><NoticesPage /></RequireRole>} />
@@ -104,7 +115,6 @@ function RequireAuth({ children }) {
     let active = true;
 
     if (!hasSession()) {
-      setStatus("signed-out");
       return () => {
         active = false;
       };
@@ -128,7 +138,7 @@ function RequireAuth({ children }) {
     };
   }, []);
 
-  if (status === "signed-out") return <Navigate to="/login" replace />;
+  if (!hasSession() || status === "signed-out") return <Navigate to="/login" replace />;
   if (status === "checking") return <div className="auth-checking">Checking session...</div>;
   return children;
 }
