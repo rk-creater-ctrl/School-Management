@@ -6422,3 +6422,432 @@ td { color: var(--text); }
     grid-template-columns: 1fr;
   }
 }
+
+
+/* =========================================================
+   Student List, Staff Profile & Two-Column Expenses Styles
+   ========================================================= */
+
+.student-filter-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(150px, 1fr)) minmax(220px, 1.4fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.student-view-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.student-view-tabs,
+.student-export-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.student-view-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 14px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.student-view-tab.active {
+  background: #530d84;
+  border-color: #530d84;
+  color: #ffffff;
+}
+
+.collect-icon-purple {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 26px;
+  border: 0;
+  border-radius: 5px;
+  background: #530d84;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.student-list-table {
+  min-width: 1320px;
+}
+
+.student-action-icons {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.student-circle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 25px;
+  height: 25px;
+  border: 0;
+  border-radius: 999px;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.student-circle-btn.blue { background: #1d4ed8; }
+.student-circle-btn.green { background: #15803d; }
+.student-circle-btn.red { background: #dc2626; }
+.student-circle-btn.slate { background: #475569; }
+
+.student-details-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 14px;
+}
+
+.student-detail-card {
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 12px;
+  background: #ffffff;
+  display: grid;
+  gap: 10px;
+}
+
+.student-detail-top {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+}
+
+.student-detail-photo {
+  width: 64px;
+  height: 74px;
+  border-radius: 6px;
+  border: 1px solid #cbd5e1;
+  overflow: hidden;
+  background: #f1f5f9;
+  display: grid;
+  place-items: center;
+  color: #530d84;
+}
+
+.student-detail-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.student-detail-title {
+  display: grid;
+  gap: 2px;
+}
+
+.student-detail-title span,
+.student-detail-title small {
+  color: #475569;
+  font-size: 12px;
+}
+
+.student-detail-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 10px;
+  font-size: 12px;
+  color: #334155;
+  padding-top: 8px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.student-detail-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.student-act-blue,
+.student-act-green,
+.student-act-red {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  color: #ffffff;
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.student-act-blue { background: #1d4ed8; }
+.student-act-green { background: #15803d; }
+.student-act-red { background: #dc2626; }
+
+/* ---------- Tabbed Staff Profile Page ---------- */
+
+.staff-profile-shell {
+  display: grid;
+  gap: 14px;
+}
+
+.staff-profile-layout {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.staff-profile-purple-card,
+.staff-profile-right {
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.14);
+}
+
+.staff-profile-banner {
+  background: linear-gradient(180deg, #6d28d9 0%, #530d84 100%);
+  color: #ffffff;
+  padding: 20px 14px;
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+
+.staff-profile-avatar {
+  width: 96px;
+  height: 96px;
+  border-radius: 999px;
+  border: 3px solid #ffffff;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+
+.staff-profile-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.staff-profile-banner h2 {
+  margin: 4px 0 0;
+  font-size: 18px;
+}
+
+.staff-profile-banner p {
+  margin: 0;
+  font-size: 12.5px;
+  color: #f3e8ff;
+}
+
+.staff-profile-quick-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.staff-profile-quick-actions button {
+  width: 32px;
+  height: 30px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #334155;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.staff-profile-kv-list {
+  margin: 0;
+  padding: 10px 14px;
+  display: grid;
+  gap: 8px;
+}
+
+.staff-profile-kv-list div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.staff-profile-kv-list dt {
+  color: #475569;
+  font-weight: 600;
+}
+
+.staff-profile-kv-list dd {
+  margin: 0;
+  color: #0284c7;
+  font-weight: 600;
+  text-align: right;
+}
+
+.staff-profile-right {
+  padding: 14px 16px;
+}
+
+.staff-profile-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.staff-tab-btn {
+  min-height: 34px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.staff-tab-btn.active {
+  background: #530d84;
+  color: #ffffff;
+}
+
+.staff-profile-section-stack {
+  display: grid;
+  gap: 14px;
+}
+
+.staff-subcard h4 {
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  background: #f1f5f9;
+  color: #1e293b;
+  font-size: 13px;
+  border: 1px solid #cbd5e1;
+  border-bottom: 0;
+}
+
+.staff-info-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.staff-info-table th,
+.staff-info-table td {
+  border: 1px solid #cbd5e1;
+  padding: 7px 10px;
+  text-align: left;
+}
+
+.staff-info-table th {
+  width: 34%;
+  color: #334155;
+  background: #f8fafc;
+  font-weight: 600;
+}
+
+.staff-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.staff-kpi-box {
+  padding: 12px;
+  border-radius: 6px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  display: grid;
+  gap: 4px;
+}
+
+.staff-kpi-box span {
+  font-size: 12px;
+  color: #475569;
+}
+
+.staff-kpi-box strong {
+  font-size: 17px;
+  color: #0f172a;
+}
+
+.staff-att-matrix {
+  min-width: 720px;
+}
+
+/* ---------- Split 2-Col Expenses Layout ---------- */
+
+.erp-split-two-col {
+  display: grid;
+  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.erp-card-title {
+  margin: 0 0 12px;
+  font-size: 15px;
+  color: #0f172a;
+}
+
+.erp-textarea-light {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 13px;
+  resize: vertical;
+}
+
+.erp-upload-dropzone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 1px dashed #38bdf8;
+  border-radius: 6px;
+  background: #f0f9ff;
+  color: #0369a1;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (max-width: 960px) {
+  .student-filter-row,
+  .staff-profile-layout,
+  .erp-split-two-col {
+    grid-template-columns: 1fr;
+  }
+}

@@ -23,6 +23,7 @@ const modulePermissions = {
   leave: { view: 'attendance.view', manage: 'attendance.manage' },
   academics: { view: 'classes.view', manage: 'classes.manage' },
   exams: { view: 'exams.view', manage: 'exams.manage' },
+  certificates: { view: 'documents.view', manage: 'documents.manage' },
   results: { view: 'reports.view', manage: 'reports.manage' },
   timetable: { view: 'classes.view', manage: 'classes.manage' },
   assignments: { view: 'classes.view', manage: 'classes.manage' },

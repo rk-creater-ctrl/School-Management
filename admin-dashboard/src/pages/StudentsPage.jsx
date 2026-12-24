@@ -1,43 +1,72 @@
-// src/pages/StudentsPage.jsx
-/* eslint-disable react-hooks/immutability */
-import { useEffect, useState } from "react";
-import { studentsAPI } from "../api";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { getStoredUser } from "../permissions";
+import {
+  Edit3,
+  FileDown,
+  IndianRupee,
+  LayoutGrid,
+  List,
+  Plus,
+  Printer,
+  Search,
+  Trash2,
+  UserRound,
+} from "lucide-react";
+import { studentsAPI } from "../api";
+import { canUseRole, getStoredUser } from "../permissions";
 import { requireSuperadminPassword } from "../utils/superadminGuard";
 import { getCurrentAcademicYear } from "../utils/academicYear";
+import { resolveMediaUrl } from "../utils/branding";
 
 function StudentsPage() {
   const [students, setStudents] = useState([]);
+  const [classes, setClasses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [search, setSearch] = useState("");
+
+  const [selectedClass, setSelectedClass] = useState("");
+  const [selectedSection, setSelectedSection] = useState("");
+  const [admissionType, setAdmissionType] = useState("All");
+  const [searchDetails, setSearchDetails] = useState("");
+  const [quickFilter, setQuickFilter] = useState("");
+  const [viewMode, setViewMode] = useState("list");
+  const [sortState, setSortState] = useState({ key: "name", dir: "asc" });
 
   const navigate = useNavigate();
   const currentUser = getStoredUser();
   const isSuperadmin = currentUser?.role === "superadmin";
+  const canCreate = canUseRole(["students.create", "students.manage"], currentUser);
+  const canEdit = canUseRole(["students.edit", "students.manage"], currentUser);
+  const canViewFees = canUseRole(["fees.view"], currentUser);
   const activeYear = getCurrentAcademicYear();
 
   useEffect(() => {
-    loadStudents();
-  }, []);
+    let active = true;
+    Promise.all([
+      studentsAPI.getAll(),
+      studentsAPI.getClasses().catch(() => ({ data: [] })),
+    ])
+      .then(([studentsRes, classesRes]) => {
+        if (!active) return;
+        setStudents(studentsRes.data || []);
+        setClasses(classesRes.data || []);
+        setError("");
+      })
+      .catch((err) => {
+        console.error(err);
+        if (!active) return;
+        setError(
+          err.response?.data?.error || "Failed to load students. Is backend running?"
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
 
-  async function loadStudents() {
-    try {
-      setLoading(true);
-      setError("");
-      const res = await studentsAPI.getAll();
-      setStudents(res.data || []);
-    } catch (err) {
-      console.error(err);
-      setError(
-        err.response?.data?.error ||
-          "Failed to load students. Is backend running?"
-      );
-    } finally {
-      setLoading(false);
-    }
-  }
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function handleDelete(studentId) {
     const ok = await requireSuperadminPassword("delete this student");
@@ -48,313 +77,456 @@ function StudentsPage() {
       setStudents((prev) => prev.filter((s) => s._id !== studentId));
     } catch (err) {
       console.error(err);
-      alert(
-        err.response?.data?.error ||
-          "Failed to delete student. Please try again."
+      setError(
+        err.response?.data?.error || "Failed to delete student. Please try again."
       );
     }
   }
 
-  const normalizedSearch = search.trim().toLowerCase();
-  const filteredStudents =
-    normalizedSearch === ""
-      ? students
-      : students.filter((s) => {
-          const name = s.name?.toLowerCase() || "";
-          const adm = String(s.admissionNo || "").toLowerCase();
-          const cls = s.className?.toLowerCase() || "";
-          const father = s.fatherName?.toLowerCase() || "";
-          const mobile =
-            s.mobileNo?.toLowerCase() || s.mobile?.toLowerCase() || "";
-          return (
-            name.includes(normalizedSearch) ||
-            adm.includes(normalizedSearch) ||
-            cls.includes(normalizedSearch) ||
-            father.includes(normalizedSearch) ||
-            mobile.includes(normalizedSearch)
-          );
-        });
+  const classOptions = useMemo(() => {
+    const names = new Set([
+      ...(classes || []),
+      ...students.map((s) => s.className).filter(Boolean),
+    ]);
+    return Array.from(names).sort((a, b) =>
+      String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" })
+    );
+  }, [classes, students]);
+
+  const sectionOptions = useMemo(() => {
+    const pool = selectedClass
+      ? students.filter((s) => s.className === selectedClass)
+      : students;
+    const set = new Set(
+      pool.map((s) => String(s.section || "").trim()).filter(Boolean)
+    );
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [selectedClass, students]);
+
+  const filteredStudents = useMemo(() => {
+    const detailNeedle = searchDetails.trim().toLowerCase();
+    const tableNeedle = quickFilter.trim().toLowerCase();
+
+    const filtered = students.filter((s) => {
+      if (selectedClass && s.className !== selectedClass) return false;
+      if (selectedSection && String(s.section || "").trim() !== selectedSection) {
+        return false;
+      }
+
+      if (admissionType !== "All") {
+        const stuType = String(s.admissionType || s.admType || "New").toLowerCase();
+        if (admissionType === "New" && !stuType.includes("new")) return false;
+        if (
+          admissionType === "Old" &&
+          !stuType.includes("old") &&
+          !stuType.includes("re-admission") &&
+          !stuType.includes("regular")
+        ) {
+          return false;
+        }
+      }
+
+      if (detailNeedle) {
+        const haystacks = [
+          s.name,
+          s.admissionNo,
+          s.scholarNo,
+          s.fatherName,
+          s.motherName,
+          s.mobileNo,
+          s.mobile,
+          s.aadharNo,
+          s.childId,
+        ]
+          .filter(Boolean)
+          .map((v) => String(v).toLowerCase());
+        if (!haystacks.some((v) => v.includes(detailNeedle))) return false;
+      }
+
+      if (tableNeedle) {
+        const rowHay = [
+          s.admissionNo,
+          s.scholarNo,
+          s.name,
+          s.className,
+          s.section,
+          s.fatherName,
+          s.motherName,
+          s.mobileNo,
+          s.aadharNo,
+          s.childId,
+          s.familyId,
+        ]
+          .filter(Boolean)
+          .map((v) => String(v).toLowerCase());
+        if (!rowHay.some((v) => v.includes(tableNeedle))) return false;
+      }
+
+      return true;
+    });
+
+    const mult = sortState.dir === "asc" ? 1 : -1;
+    return [...filtered].sort((a, b) => {
+      const valA = String(a[sortState.key] || "");
+      const valB = String(b[sortState.key] || "");
+      return (
+        valA.localeCompare(valB, undefined, { numeric: true, sensitivity: "base" }) *
+        mult
+      );
+    });
+  }, [
+    admissionType,
+    quickFilter,
+    searchDetails,
+    selectedClass,
+    selectedSection,
+    sortState,
+    students,
+  ]);
+
+  function toggleSort(key) {
+    setSortState((prev) =>
+      prev.key === key
+        ? { key, dir: prev.dir === "asc" ? "desc" : "asc" }
+        : { key, dir: "asc" }
+    );
+  }
+
+  function exportCsv() {
+    const headers = [
+      "Admission No",
+      "Scholar No",
+      "Student Name",
+      "Class",
+      "Section",
+      "Father Name",
+      "Mother Name",
+      "DOB",
+      "Admission Date",
+      "Gender",
+      "Category",
+      "Mobile No",
+      "Aadhar No",
+      "Child ID",
+      "Family ID",
+    ];
+    const rows = filteredStudents.map((s) => [
+      s.admissionNo || "",
+      s.scholarNo || "",
+      s.name || "",
+      s.className || "",
+      s.section || "",
+      s.fatherName || "",
+      s.motherName || "",
+      formatShortDate(s.dob),
+      formatShortDate(s.admissionDate || s.createdAt),
+      s.gender || "",
+      s.category || "",
+      s.mobileNo || s.mobile || "",
+      s.aadharNo || "",
+      s.childId || "",
+      s.familyId || "",
+    ]);
+    const csv = [headers, ...rows]
+      .map((row) =>
+        row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(",")
+      )
+      .join("\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "students-list.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 
   return (
-    <>
-      {/* header */}
-      <header
-        style={{
-          marginBottom: 16,
-          display: "flex",
-          alignItems: "center",
-          gap: 12,
-          flexWrap: "wrap",
-        }}
-      >
-        <div style={{ flex: "1 1 auto" }}>
-          <h1
-            style={{
-              margin: 0,
-              fontSize: 24,
-              fontWeight: 700,
-              letterSpacing: -0.03,
-              color: "#f9fafb",
-            }}
-          >
-            Students
-          </h1>
-          <p
-            style={{
-              margin: "4px 0 0",
-              color: "#9ca3af",
-              fontSize: 13,
-            }}
-          >
-            Manage student records and quickly search by name, admission number
-            or contact details.
-          </p>
+    <div className="fees-page-shell">
+      <header className="fees-page-top no-print">
+        <div>
+          <h1>Student List</h1>
+          <p>Search by class, section, admission type, or student details.</p>
         </div>
-
-        {isSuperadmin && (
-          <button
-            type="button"
-            onClick={() => navigate("/students/new")}
-            style={{
-              background:
-                "linear-gradient(135deg, #3b82f6, #6366f1)",
-              border: "none",
-              color: "white",
-              padding: "8px 16px",
-              borderRadius: 999,
-              cursor: "pointer",
-              fontSize: 13,
-              fontWeight: 600,
-              whiteSpace: "nowrap",
-              boxShadow: "0 10px 25px rgba(37,99,235,0.45)",
-            }}
-          >
-            + Add student
-          </button>
-        )}
+        <div className="fees-page-top-actions">
+          {canCreate && (
+            <Link to="/students/new" className="fees-purple-btn" style={{ textDecoration: "none" }}>
+              <Plus size={14} /> New Admission
+            </Link>
+          )}
+        </div>
       </header>
 
-      {error && (
-        <div
-          style={{
-            padding: "10px 12px",
-            marginBottom: 16,
-            borderRadius: 12,
-            background: "rgba(248,113,113,0.12)",
-            color: "#fecaca",
-            border: "1px solid rgba(248,113,113,0.45)",
-            fontSize: 13,
+      {error && <div className="inline-alert">{error}</div>}
+
+      <section className="fees-search-card no-print">
+        <form
+          className="student-filter-row"
+          onSubmit={(e) => {
+            e.preventDefault();
           }}
         >
-          {error}
-        </div>
-      )}
+          <label className="fees-light-field">
+            <span>
+              Class <em>*</em>
+            </span>
+            <select
+              value={selectedClass}
+              onChange={(e) => {
+                setSelectedClass(e.target.value);
+                setSelectedSection("");
+              }}
+            >
+              <option value="">All Classes</option>
+              {classOptions.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </label>
 
-      {/* search */}
-      <section
-        style={{
-          marginBottom: 16,
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          gap: 12,
-          flexWrap: "wrap",
-        }}
-      >
-        <div style={{ flex: "1 1 260px", maxWidth: 360 }}>
-          <div
-            style={{
-              position: "relative",
-            }}
-          >
+          <label className="fees-light-field">
+            <span>Section</span>
+            <select
+              value={selectedSection}
+              onChange={(e) => setSelectedSection(e.target.value)}
+            >
+              <option value="">Select</option>
+              {sectionOptions.map((sec) => (
+                <option key={sec} value={sec}>
+                  {sec}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="fees-light-field">
+            <span>Admission type</span>
+            <select
+              value={admissionType}
+              onChange={(e) => setAdmissionType(e.target.value)}
+            >
+              <option value="All">All</option>
+              <option value="New">New</option>
+              <option value="Old">Old / Re-Admission</option>
+            </select>
+          </label>
+
+          <label className="fees-light-field student-filter-search">
+            <span>Search by Details</span>
             <input
               type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by name, admission, class, father, mobile"
-              style={{
-                width: "100%",
-                padding: "8px 32px 8px 12px",
-                borderRadius: 999,
-                border: "1px solid rgba(148,163,184,0.6)",
-                fontSize: 13,
-                outline: "none",
-                background: "rgba(15,23,42,0.85)",
-                color: "#e5e7eb",
-              }}
+              value={searchDetails}
+              onChange={(e) => setSearchDetails(e.target.value)}
+              placeholder="Search By Student Name, Scholar Number, Admission No"
             />
-            <span
-              style={{
-                position: "absolute",
-                right: 10,
-                top: "50%",
-                transform: "translateY(-50%)",
-                fontSize: 11,
-                color: "#6b7280",
-              }}
-            >
-              /
-            </span>
-          </div>
-        </div>
+          </label>
+
+          <button type="submit" className="fees-purple-btn">
+            <Search size={14} /> Search
+          </button>
+        </form>
       </section>
 
-      {/* table */}
-      <section>
+      <section className="fees-results-card">
+        <div className="student-view-bar no-print">
+          <div className="student-view-tabs">
+            <button
+              type="button"
+              className={`student-view-tab ${viewMode === "list" ? "active" : ""}`}
+              onClick={() => setViewMode("list")}
+            >
+              <List size={14} /> List View
+            </button>
+            <button
+              type="button"
+              className={`student-view-tab ${viewMode === "details" ? "active" : ""}`}
+              onClick={() => setViewMode("details")}
+            >
+              <LayoutGrid size={14} /> Details View
+            </button>
+          </div>
+
+          <div className="student-export-tools">
+            <input
+              type="text"
+              className="fees-table-filter"
+              value={quickFilter}
+              onChange={(e) => setQuickFilter(e.target.value)}
+              placeholder="Search..."
+            />
+            <button
+              type="button"
+              className="collect-icon-amber"
+              title="Export CSV"
+              onClick={exportCsv}
+            >
+              <FileDown size={14} />
+            </button>
+            <button
+              type="button"
+              className="collect-icon-purple"
+              title="Print List"
+              onClick={() => window.print()}
+            >
+              <Printer size={14} />
+            </button>
+          </div>
+        </div>
+
         {loading ? (
-          <div
-            style={{
-              padding: 24,
-              textAlign: "center",
-              color: "#9ca3af",
-              fontSize: 13,
-            }}
-          >
-            Loading students…
+          <div className="fees-results-empty">Loading students...</div>
+        ) : viewMode === "details" ? (
+          <div className="student-details-grid">
+            {filteredStudents.length === 0 ? (
+              <div className="collect-empty-cell">No students found.</div>
+            ) : (
+              filteredStudents.map((s) => {
+                const photoUrl = resolveMediaUrl(s.photoUrl || "");
+                return (
+                  <article key={s._id} className="student-detail-card">
+                    <div className="student-detail-top">
+                      <div className="student-detail-photo">
+                        {photoUrl ? (
+                          <img src={photoUrl} alt={s.name} />
+                        ) : (
+                          <UserRound size={28} />
+                        )}
+                      </div>
+                      <div className="student-detail-title">
+                        <Link to={`/students/${s._id}`} className="fees-student-link">
+                          {String(s.name || "-").toUpperCase()}
+                        </Link>
+                        <span>
+                          {s.className || "-"}{s.section ? ` (${s.section})` : ""} • Adm: {s.admissionNo || "-"}
+                        </span>
+                        <small>
+                          Father: {s.fatherName || "-"} | Mother: {s.motherName || "-"}
+                        </small>
+                        <small>Mobile: {s.mobileNo || s.mobile || "-"}</small>
+                      </div>
+                    </div>
+                    <div className="student-detail-meta">
+                      <span>DOB: {formatShortDate(s.dob)}</span>
+                      <span>Category: {s.category || "-"}</span>
+                      <span>Aadhar: {s.aadharNo || "-"}</span>
+                      <span>Child ID: {s.childId || "-"}</span>
+                    </div>
+                    <div className="student-detail-actions no-print">
+                      <Link to={`/students/${s._id}`} className="student-act-blue" title="View Profile">
+                        <UserRound size={13} /> Profile
+                      </Link>
+                      {canEdit && (
+                        <Link to={`/students/${s._id}/edit`} className="student-act-green" title="Edit">
+                          <Edit3 size={13} /> Edit
+                        </Link>
+                      )}
+                      {canViewFees && (
+                        <Link to={`/fees/${s._id}/${activeYear}`} className="student-act-red" title="Collect Fees">
+                          <IndianRupee size={13} /> Fees
+                        </Link>
+                      )}
+                    </div>
+                  </article>
+                );
+              })
+            )}
           </div>
         ) : (
-          <div
-            style={{
-              borderRadius: 16,
-              border: "1px solid rgba(148,163,184,0.45)",
-              overflowX: "auto",
-              WebkitOverflowScrolling: "touch",
-              background:
-                "linear-gradient(145deg, rgba(15,23,42,0.98), rgba(15,23,42,0.92))",
-              boxShadow: "0 18px 45px rgba(15,23,42,0.9)",
-            }}
-          >
-            <table
-              style={{
-                width: "100%",
-                borderCollapse: "collapse",
-                fontSize: 12.5,
-              }}
-            >
-              <thead
-                style={{
-                  background:
-                    "linear-gradient(90deg, rgba(30,64,175,0.24), rgba(15,23,42,0.9))",
-                }}
-              >
+          <div className="responsive-table">
+            <table className="fees-purple-table student-list-table">
+              <thead>
                 <tr>
-                  <Th>Admission No</Th>
-                  <Th>Name</Th>
-                  <Th>Class</Th>
-                  <Th>Father name</Th>
-                  <Th>Mobile</Th>
-                  <Th>Actions</Th>
+                  <th className="no-print">Action</th>
+                  <SortTh label="Admission No" sortKey="admissionNo" sortState={sortState} onSort={toggleSort} />
+                  <SortTh label="Scholar No" sortKey="scholarNo" sortState={sortState} onSort={toggleSort} />
+                  <SortTh label="Student Name" sortKey="name" sortState={sortState} onSort={toggleSort} />
+                  <SortTh label="Class" sortKey="className" sortState={sortState} onSort={toggleSort} />
+                  <SortTh label="Father's Name" sortKey="fatherName" sortState={sortState} onSort={toggleSort} />
+                  <SortTh label="Mother's Name" sortKey="motherName" sortState={sortState} onSort={toggleSort} />
+                  <th>DOB</th>
+                  <th>Admission Date</th>
+                  <th>Gender</th>
+                  <th>Category</th>
+                  <th>Mobile No</th>
+                  <th>Adhar No</th>
+                  <th>Child Id</th>
+                  <th>Family Id</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredStudents.length === 0 ? (
                   <tr>
-                    <Td
-                      colSpan={6}
-                      style={{
-                        textAlign: "center",
-                        padding: 24,
-                        color: "#9ca3af",
-                      }}
-                    >
+                    <td colSpan={15} className="collect-empty-cell">
                       No students found.
-                    </Td>
+                    </td>
                   </tr>
                 ) : (
-                  filteredStudents.map((s, index) => (
-                    <tr
-                      key={s._id}
-                      style={{
-                        background:
-                          index % 2 === 0
-                            ? "rgba(15,23,42,0.95)"
-                            : "rgba(15,23,42,0.9)",
-                      }}
-                    >
-                      <Td>{s.admissionNo}</Td>
-                      <Td><Link to={`/students/${s._id}`} style={{ color: "#e5e7eb" }}>{s.name}</Link></Td>
-                      <Td>{s.className}</Td>
-                      <Td>{s.fatherName}</Td>
-                      <Td>{s.mobileNo || s.mobile}</Td>
-                      <Td>
-                        <div
-                          style={{
-                            display: "flex",
-                            gap: 8,
-                            flexWrap: "wrap",
-                          }}
-                        >
-                          {isSuperadmin && (
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                const ok = await requireSuperadminPassword("edit this student");
-                                if (ok) navigate(`/students/${s._id}/edit`);
-                              }}
-                              style={{
-                                border: "none",
-                                background: "rgba(148,163,184,0.18)",
-                                color: "#e5e7eb",
-                                padding: "4px 10px",
-                                borderRadius: 999,
-                                fontSize: 11,
-                                cursor: "pointer",
-                              }}
-                            >
-                              Edit
-                            </button>
-                          )}
-
-                          {isSuperadmin && (
-                            <button
-                              type="button"
-                              onClick={() => handleDelete(s._id)}
-                              style={{
-                                border: "none",
-                                background: "rgba(248,113,113,0.16)",
-                                color: "#fecaca",
-                                padding: "4px 10px",
-                                borderRadius: 999,
-                                fontSize: 11,
-                                cursor: "pointer",
-                              }}
-                            >
-                              Delete
-                            </button>
-                          )}
-
-                          {isSuperadmin && (
-                            <Link
-                              to={`/fees/${s._id}/${activeYear}`}
-                              style={{
-                                textDecoration: "none",
-                                background:
-                                  "linear-gradient(135deg,#3b82f6,#6366f1)",
-                                color: "white",
-                                padding: "4px 10px",
-                                borderRadius: 999,
-                                fontSize: 11,
-                              }}
-                            >
-                              Fees
-                            </Link>
-                          )}
-                          <Link
-                            to={`/attendance/${s._id}`}
-                            style={{
-                              textDecoration: "none",
-                              background:
-                                "linear-gradient(135deg,#22c55e,#14b8a6)",
-                              color: "white",
-                              padding: "4px 10px",
-                              borderRadius: 999,
-                              fontSize: 11,
-                            }}
+                  filteredStudents.map((s) => (
+                    <tr key={s._id}>
+                      <td className="no-print">
+                        <div className="student-action-icons">
+                          <button
+                            type="button"
+                            className="student-circle-btn blue"
+                            title="View Profile"
+                            onClick={() => navigate(`/students/${s._id}`)}
                           >
-                            Attendance
-                          </Link>
+                            <UserRound size={12} />
+                          </button>
+                          {canEdit && (
+                            <button
+                              type="button"
+                              className="student-circle-btn green"
+                              title="Edit Student"
+                              onClick={() => navigate(`/students/${s._id}/edit`)}
+                            >
+                              <Edit3 size={12} />
+                            </button>
+                          )}
+                          {canViewFees && (
+                            <button
+                              type="button"
+                              className="student-circle-btn red"
+                              title="Collect Fees"
+                              onClick={() => navigate(`/fees/${s._id}/${activeYear}`)}
+                            >
+                              <IndianRupee size={12} />
+                            </button>
+                          )}
+                          {isSuperadmin && (
+                            <button
+                              type="button"
+                              className="student-circle-btn slate"
+                              title="Delete Student"
+                              onClick={() => handleDelete(s._id)}
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          )}
                         </div>
-                      </Td>
+                      </td>
+                      <td>{s.admissionNo || "-"}</td>
+                      <td>{s.scholarNo || ""}</td>
+                      <td className="fees-cell-strong">
+                        <Link to={`/students/${s._id}`} className="fees-student-link">
+                          {String(s.name || "-").toUpperCase()}
+                        </Link>
+                      </td>
+                      <td>
+                        {s.className || "-"}
+                        {s.section ? `(${s.section})` : ""}
+                      </td>
+                      <td>{String(s.fatherName || "-").toUpperCase()}</td>
+                      <td>{String(s.motherName || "").toUpperCase()}</td>
+                      <td>{formatShortDate(s.dob)}</td>
+                      <td>{formatShortDate(s.admissionDate || s.createdAt)}</td>
+                      <td>{s.gender || "-"}</td>
+                      <td>{s.category || "-"}</td>
+                      <td>{s.mobileNo || s.mobile || "-"}</td>
+                      <td>{s.aadharNo || ""}</td>
+                      <td>{s.childId || ""}</td>
+                      <td>{s.familyId || ""}</td>
                     </tr>
                   ))
                 )}
@@ -363,42 +535,35 @@ function StudentsPage() {
           </div>
         )}
       </section>
-    </>
+    </div>
   );
 }
 
-function Th({ children }) {
+function SortTh({ label, sortKey, sortState, onSort }) {
+  const active = sortState.key === sortKey;
   return (
-    <th
-      style={{
-        textAlign: "left",
-        padding: "10px 12px",
-        borderBottom: "1px solid rgba(148,163,184,0.5)",
-        fontWeight: 600,
-        color: "#e5e7eb",
-        whiteSpace: "nowrap",
-        fontSize: 12,
-      }}
-    >
-      {children}
+    <th>
+      <button
+        type="button"
+        className={`fees-sort-header ${active ? "active" : ""}`}
+        onClick={() => onSort(sortKey)}
+      >
+        <span>{label}</span>
+        <span className="fees-sort-arrows">
+          {active ? (sortState.dir === "asc" ? "▲" : "▼") : "↕"}
+        </span>
+      </button>
     </th>
   );
 }
 
-function Td({ children, ...rest }) {
-  return (
-    <td
-      style={{
-        padding: "8px 12px",
-        borderBottom: "1px solid rgba(31,41,55,0.9)",
-        color: "#d1d5db",
-        verticalAlign: "top",
-      }}
-      {...rest}
-    >
-      {children}
-    </td>
-  );
+function formatShortDate(value) {
+  if (!value) return "";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  const day = String(d.getDate()).padStart(2, "0");
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  return `${day}-${month}-${d.getFullYear()}`;
 }
 
 export default StudentsPage;

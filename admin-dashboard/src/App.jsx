@@ -37,6 +37,10 @@ import StaffToolsPage from "./pages/StaffToolsPage";
 import SalaryToolsPage from "./pages/SalaryToolsPage";
 import FeesConfigPage from "./pages/FeesConfigPage";
 import OperationsHubPage from "./pages/OperationsHubPage";
+import StaffProfilePage from "./pages/StaffProfilePage";
+import ExpensesManagerPage from "./pages/ExpensesManagerPage";
+import LibraryManagerPage from "./pages/LibraryManagerPage";
+import SimpleErpSubPage from "./pages/SimpleErpSubPage";
 import { authAPI, erpAPI } from "./api";
 import { allRoles, canUseRole, getStoredUser, hasSession, moduleRoles } from "./permissions";
 import { applySchoolBranding } from "./utils/branding";
@@ -84,7 +88,11 @@ function App() {
         <Route path="attendance/:studentId" element={<RequireRole roles={["attendance.view"]}><AttendanceDetailPage /></RequireRole>} />
         <Route path="staff" element={<RequireRole roles={["staff.view"]}><StaffDirectoryPage /></RequireRole>} />
         <Route path="staff/tools/:tool" element={<RequireRole roles={["staff.view"]}><StaffToolsPage /></RequireRole>} />
+        <Route path="staff/:id" element={<RequireRole roles={["staff.view"]}><StaffProfilePage /></RequireRole>} />
         <Route path="salary/:tool" element={<RequireRole roles={["staff.view"]}><SalaryToolsPage /></RequireRole>} />
+        <Route path="expenses/:tab" element={<RequireRole roles={["fees.view"]}><ExpensesManagerPage /></RequireRole>} />
+        <Route path="library/:tab" element={<RequireRole roles={["library.view"]}><LibraryManagerPage /></RequireRole>} />
+        <Route path="manage/:category/:item" element={<RequireRole roles={allRoles}><SimpleErpSubPage /></RequireRole>} />
         <Route path="staff-attendance" element={<RequireRole roles={["staff_attendance.view"]}><StaffAttendancePage /></RequireRole>} />
         <Route path="erp/:section" element={<RequireRole roles={allRoles}><OperationsHubPage mode="erp" /></RequireRole>} />
         <Route path="reports/:reportType" element={<RequireRole roles={["students.view", "attendance.view", "reports.view"]}><OperationsHubPage mode="reports" /></RequireRole>} />

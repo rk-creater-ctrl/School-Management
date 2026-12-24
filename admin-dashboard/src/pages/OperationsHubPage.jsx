@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { Check, FileDown, MessageCircle, Plus, Printer, Trash2, X } from "lucide-react";
 import { erpAPI, staffDirectoryAPI, studentsAPI } from "../api";
 import { canUseRole, getStoredUser } from "../permissions";
@@ -47,6 +47,7 @@ const erpModuleSections = {
 
 function OperationsHubPage({ mode = "erp" }) {
   const { section = "reception", reportType = "summary" } = useParams();
+  const [searchParams] = useSearchParams();
   const currentUser = getStoredUser();
 
   const [students, setStudents] = useState([]);
@@ -61,7 +62,8 @@ function OperationsHubPage({ mode = "erp" }) {
 
   // Filters for ID cards / reports
   const [selectedClass, setSelectedClass] = useState("");
-  const [idMode, setIdMode] = useState("student");
+  const [idModeOverride, setIdModeOverride] = useState("");
+  const idMode = idModeOverride || (searchParams.get("type") === "staff" ? "staff" : "student");
 
   // Entry form for ERP modules
   const [entryForm, setEntryForm] = useState({
@@ -365,7 +367,7 @@ function OperationsHubPage({ mode = "erp" }) {
           <div className="erp-filter-bar">
             <label className="fees-light-field">
               <span>Card Type</span>
-              <select value={idMode} onChange={(e) => setIdMode(e.target.value)}>
+              <select value={idMode} onChange={(e) => setIdModeOverride(e.target.value)}>
                 <option value="student">Student ID Cards</option>
                 <option value="staff">Staff ID Cards</option>
               </select>

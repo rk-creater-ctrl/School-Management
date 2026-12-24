@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { Activity, Edit3, Plus, Save, Trash2, Upload, UserRound, Users, X } from "lucide-react";
 import { staffDirectoryAPI, uploadsAPI } from "../api";
 import { canUseRole, getStoredUser } from "../permissions";
@@ -299,7 +300,12 @@ function StaffDirectoryPage() {
                   <div className="staff-person-cell">
                     <StaffAvatar staff={item} />
                     <div>
-                      <strong>{item.name}</strong>
+                      <Link
+                        to={`/staff/${item._id || item.id}`}
+                        style={{ color: "inherit", textDecoration: "none" }}
+                      >
+                        <strong>{item.name}</strong>
+                      </Link>
                       <span>{item.username || item.email}</span>
                     </div>
                   </div>
