@@ -5056,3 +5056,892 @@ td { color: var(--text); }
     font-size: 7.5px;
   }
 }
+
+
+/* =========================================================
+   Fees Search & Collect Fees Redesign
+   ========================================================= */
+
+.fees-page-shell,
+.collect-fee-shell {
+  display: grid;
+  gap: 14px;
+}
+
+.fees-page-top,
+.collect-fee-topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.fees-page-top h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  color: #f9fafb;
+}
+
+.fees-page-top p {
+  margin: 4px 0 0;
+  color: #9ca3af;
+  font-size: 13px;
+}
+
+.fees-page-top-actions,
+.collect-fee-top-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.fees-year-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fees-year-picker span {
+  font-size: 12px;
+  font-weight: 700;
+  color: #cbd5e1;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.fees-year-picker select {
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  background: rgba(15, 23, 42, 0.9);
+  color: #f8fafc;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.fees-collections-link {
+  text-decoration: none;
+}
+
+.fees-search-card {
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 18px 20px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.14);
+}
+
+.fees-search-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.fees-search-class-group {
+  display: grid;
+  gap: 12px;
+}
+
+.fees-search-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.fees-light-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.fees-light-field span {
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.fees-light-field em {
+  color: #dc2626;
+  font-style: normal;
+}
+
+.fees-light-field input,
+.fees-light-field select {
+  width: 100%;
+  min-height: 38px;
+  padding: 6px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 13.5px;
+  outline: none;
+}
+
+.fees-light-field input:focus,
+.fees-light-field select:focus {
+  border-color: #5b1691;
+  box-shadow: 0 0 0 2px rgba(91, 22, 145, 0.15);
+}
+
+.fees-search-submit-center {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.fees-search-details-group {
+  display: grid;
+  gap: 12px;
+  justify-items: stretch;
+}
+
+.fees-details-btn {
+  justify-self: end;
+}
+
+.fees-purple-btn,
+.collect-btn-purple {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #5b1691, #4a0e78);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(74, 14, 120, 0.28);
+}
+
+.fees-purple-btn:hover,
+.collect-btn-purple:hover {
+  background: linear-gradient(135deg, #6b1ca8, #58128c);
+}
+
+.collect-btn-red {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #dc2626, #b91c1c);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(185, 28, 28, 0.28);
+}
+
+.collect-btn-red:hover {
+  background: linear-gradient(135deg, #ef4444, #dc2626);
+}
+
+.fees-purple-btn:disabled,
+.collect-btn-purple:disabled,
+.collect-btn-red:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.fees-results-card {
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 14px 16px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.14);
+}
+
+.fees-results-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.fees-table-filter {
+  width: min(260px, 100%);
+  min-height: 34px;
+  padding: 5px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 16px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 13px;
+  outline: none;
+}
+
+.fees-results-count {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.fees-results-empty,
+.fees-results-empty-cell,
+.collect-empty-cell,
+.collect-fee-loading {
+  text-align: center;
+  padding: 24px 14px;
+  color: #64748b;
+  font-size: 13.5px;
+}
+
+.fees-purple-table {
+  width: 100%;
+  min-width: 820px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.fees-purple-table thead th {
+  background: #530d84;
+  color: #ffffff;
+  font-weight: 600;
+  text-align: center;
+  padding: 9px 10px;
+  border: 1px solid #6b21a8;
+  white-space: nowrap;
+}
+
+.fees-purple-table thead th:first-child {
+  border-top-left-radius: 4px;
+}
+
+.fees-purple-table thead th:last-child {
+  border-top-right-radius: 4px;
+}
+
+.fees-sort-header {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  color: #ffffff;
+  font: inherit;
+  cursor: pointer;
+  padding: 0;
+}
+
+.fees-sort-arrows {
+  font-size: 10px;
+  opacity: 0.78;
+}
+
+.fees-purple-table tbody td {
+  padding: 7px 10px;
+  border: 1px solid #e2e8f0;
+  color: #334155;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.fees-purple-table tbody tr:nth-child(even) {
+  background: #f8fafc;
+}
+
+.fees-purple-table tbody tr:hover {
+  background: #f3e8ff;
+}
+
+.fees-collect-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: #530d84;
+  color: #ffffff;
+  text-decoration: none;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.fees-collect-pill:hover {
+  background: #6b1ca8;
+}
+
+.fees-cell-strong,
+.fees-student-link {
+  font-weight: 600;
+  color: #1e293b;
+  text-decoration: none;
+}
+
+.fees-student-link:hover {
+  color: #530d84;
+  text-decoration: underline;
+}
+
+/* ---------- Collect Fees Detail Page ---------- */
+
+.collect-fee-back {
+  color: #93c5fd;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.collect-fee-back:hover {
+  text-decoration: underline;
+}
+
+.collect-top-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 14px;
+  align-items: stretch;
+}
+
+.collect-student-card,
+.collect-receipt-card,
+.collect-session-card,
+.collect-summary-card {
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.14);
+}
+
+.collect-card-purple-head {
+  background: #530d84;
+  color: #ffffff;
+  text-align: center;
+  padding: 10px 14px;
+}
+
+.collect-card-purple-head h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.collect-card-purple-head span {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #f3e8ff;
+}
+
+.collect-student-body {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+  padding: 14px 18px;
+}
+
+.collect-student-photo-wrap {
+  width: 136px;
+  height: 158px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #f1f5f9;
+  display: grid;
+  place-items: center;
+}
+
+.collect-student-photo-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.collect-student-photo-fallback {
+  font-size: 28px;
+  font-weight: 700;
+  color: #530d84;
+}
+
+.collect-student-meta {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.collect-student-meta div {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+}
+
+.collect-student-meta dt {
+  color: #334155;
+  font-weight: 500;
+}
+
+.collect-student-meta dd {
+  margin: 0;
+  color: #0f172a;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.collect-adm-badge {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 4px;
+  background: #65d63c;
+  color: #0f172a;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.collect-receipt-table-wrap {
+  max-height: 215px;
+  overflow: auto;
+}
+
+.collect-receipt-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.collect-receipt-table thead th {
+  background: #530d84;
+  color: #ffffff;
+  font-weight: 600;
+  padding: 8px 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+  border-right: 1px solid rgba(255, 255, 255, 0.16);
+  text-align: center;
+}
+
+.collect-receipt-table tbody td {
+  padding: 8px 10px;
+  border: 1px solid #e2e8f0;
+  text-align: center;
+  color: #334155;
+}
+
+.collect-receipt-no {
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.collect-receipt-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.collect-icon-amber,
+.collect-icon-crimson {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 26px;
+  border: 0;
+  border-radius: 5px;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.collect-icon-amber {
+  background: #eab308;
+}
+
+.collect-icon-crimson {
+  background: #dc2626;
+}
+
+.collect-action-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.collect-action-left,
+.collect-action-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.collect-inline-input {
+  min-height: 34px;
+  padding: 4px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 13px;
+}
+
+.collect-session-head {
+  background: #530d84;
+  color: #ffffff;
+  padding: 9px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.collect-session-head h3 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+  width: 100%;
+  text-align: center;
+}
+
+.collect-session-head-meta {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 12px;
+  color: #f3e8ff;
+  margin: 0 auto;
+}
+
+.collect-session-table,
+.collect-summary-table {
+  width: 100%;
+  min-width: 1020px;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.collect-session-table thead th,
+.collect-summary-table thead th {
+  background: #530d84;
+  color: #ffffff;
+  font-weight: 600;
+  padding: 8px 8px;
+  border: 1px solid #6b21a8;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.collect-session-table tbody td,
+.collect-summary-table tbody td {
+  padding: 7px 8px;
+  border: 1px solid #e2e8f0;
+  text-align: center;
+  color: #334155;
+  vertical-align: middle;
+}
+
+.collect-row-checked {
+  background: #f5f3ff !important;
+}
+
+.collect-status-pill {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 12px;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+
+.collect-status-pill.paid {
+  background: #65a30d;
+}
+
+.collect-status-pill.partial {
+  background: #d97706;
+}
+
+.collect-status-pill.pending {
+  background: #dc2626;
+}
+
+.collect-amount-stack {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+}
+
+.collect-sub-receipt,
+.collect-sub-detail {
+  font-size: 11.5px;
+  color: #475569;
+  white-space: nowrap;
+}
+
+.collect-balance-due {
+  font-weight: 700;
+  color: #b91c1c;
+}
+
+.collect-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.collect-row-revert-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 4px;
+  background: #dc2626;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.collect-row-pay-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 24px;
+  padding: 2px 9px;
+  border: 0;
+  border-radius: 4px;
+  background: #16a34a;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.collect-grand-total-row td,
+.collect-summary-grand td {
+  background: #f1f5f9;
+  font-weight: 700;
+  color: #0f172a;
+  padding: 9px 8px;
+  border: 1px solid #cbd5e1;
+  text-align: center;
+}
+
+.collect-grand-label {
+  text-align: right !important;
+  padding-right: 14px !important;
+}
+
+.collect-grand-plus {
+  color: #dc2626;
+  font-size: 12px;
+}
+
+.collect-grand-balance-red {
+  display: inline-block;
+  padding: 4px 10px;
+  background: #ef4444;
+  color: #ffffff;
+  border-radius: 4px;
+  font-weight: 700;
+}
+
+.collect-grand-balance-clear {
+  display: inline-block;
+  padding: 4px 10px;
+  background: #16a34a;
+  color: #ffffff;
+  border-radius: 4px;
+  font-weight: 700;
+}
+
+.collect-summary-active {
+  background: #faf5ff;
+}
+
+.collect-session-link {
+  color: #2563eb;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.collect-session-link:hover {
+  text-decoration: underline;
+}
+
+.collect-text-red {
+  color: #dc2626 !important;
+  font-weight: 600;
+}
+
+.collect-text-blue {
+  color: #2563eb !important;
+  font-weight: 600;
+}
+
+.collect-text-bold {
+  font-weight: 700;
+  color: #0f172a !important;
+}
+
+.collect-text-green {
+  color: #16a34a !important;
+  font-weight: 600;
+}
+
+.collect-modal-light {
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border: 1px solid #cbd5e1 !important;
+}
+
+.collect-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 12px;
+}
+
+.collect-modal-header h3 {
+  margin: 2px 0 0;
+  color: #0f172a;
+}
+
+.collect-modal-preview {
+  display: grid;
+  gap: 6px;
+  max-height: 150px;
+  overflow: auto;
+  padding: 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  background: #f8fafc;
+}
+
+.collect-modal-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  color: #334155;
+}
+
+.collect-modal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.collect-check-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.collect-check-label input {
+  width: 16px;
+  height: 16px;
+  accent-color: #530d84;
+}
+
+.collect-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (max-width: 960px) {
+  .fees-search-grid,
+  .collect-top-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 780px) {
+  .fees-search-card,
+  .fees-results-card {
+    padding: 12px;
+  }
+  .fees-search-fields,
+  .collect-modal-grid {
+    grid-template-columns: 1fr;
+  }
+  .fees-search-submit-center,
+  .fees-details-btn {
+    justify-self: stretch;
+  }
+  .fees-search-submit-center .fees-purple-btn,
+  .fees-details-btn {
+    width: 100%;
+  }
+  .collect-student-body {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+  .collect-student-meta {
+    width: 100%;
+  }
+  .collect-action-left,
+  .collect-action-right {
+    width: 100%;
+  }
+  .collect-action-left button,
+  .collect-action-right button,
+  .collect-inline-input {
+    flex: 1 1 auto;
+  }
+}
+
+@media (max-width: 480px) {
+  .collect-student-meta div {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}
+
+@media print {
+  .collect-fee-shell {
+    color: #0f172a;
+    background: #ffffff;
+  }
+  .collect-student-card,
+  .collect-session-card,
+  .collect-summary-card {
+    box-shadow: none !important;
+    break-inside: avoid;
+  }
+  .collect-session-table,
+  .collect-summary-table {
+    min-width: 100% !important;
+    font-size: 10px !important;
+  }
+  .collect-session-table th,
+  .collect-session-table td,
+  .collect-summary-table th,
+  .collect-summary-table td {
+    padding: 4px !important;
+  }
+}

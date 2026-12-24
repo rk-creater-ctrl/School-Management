@@ -765,6 +765,111 @@ router.patch("/:feeId/item-payment", authorize(...FEE_MANAGE_ROLES), async (req,
   }
 });
 
+// Update discount / fine exemptions for selected months or items
+router.patch("/:feeId/exemptions", authorize(...FEE_MANAGE_ROLES), async (req, res) => {
+  try {
+    const { feeId } = req.params;
+    const { targets = [], concessionAmount, includeLateFees } = req.body;
+
+    if (!Array.isArray(targets) || targets.length === 0) {
+      return res.status(400).json({ error: "Select at least one fee entry to update exemptions." });
+    }
+
+    const fee = await Fee.findById(feeId);
+    if (!fee) return res.status(404).json({ error: "Fee plan not found" });
+
+    for (const target of targets) {
+      const item = fee.items.id(target.itemId);
+      if (!item) continue;
+
+      if (target.kind === "MONTH" && item.mode === "MONTHLY") {
+        const month = item.months.find((m) => m.name === target.monthName);
+        if (!month) continue;
+        if (concessionAmount !== undefined && concessionAmount !== "") {
+          month.concessionAmount = Math.min(normalizeMoney(month.amount), normalizeMoney(concessionAmount));
+        }
+        if (includeLateFees !== undefined) {
+          month.includeLateFees = normalizeBoolean(includeLateFees, true);
+        }
+      } else if (item.mode === "ONE_TIME") {
+        if (concessionAmount !== undefined && concessionAmount !== "") {
+          item.concessionAmount = Math.min(normalizeMoney(item.amount), normalizeMoney(concessionAmount));
+        }
+        if (includeLateFees !== undefined) {
+          item.includeLateFees = normalizeBoolean(includeLateFees, true);
+        }
+      }
+    }
+
+    recomputeTotals(fee);
+    await fee.save();
+    res.json(fee);
+  } catch (err) {
+    console.error("Error updating fee exemptions", err);
+    res.status(500).json({ error: err.message || "Failed to update fee exemptions" });
+  }
+});
+
+// Deallocate selected unpaid fee items or months
+router.post("/:feeId/deallocate", authorize(...FEE_DELETE_ROLES), async (req, res) => {
+  try {
+    const { feeId } = req.params;
+    const { targets = [] } = req.body;
+
+    if (!Array.isArray(targets) || targets.length === 0) {
+      return res.status(400).json({ error: "Select at least one fee entry to deallocate." });
+    }
+
+    const fee = await Fee.findById(feeId);
+    if (!fee) return res.status(404).json({ error: "Fee plan not found" });
+
+    const blocked = [];
+    for (const target of targets) {
+      const item = fee.items.id(target.itemId);
+      if (!item) continue;
+      if (target.kind === "MONTH" && item.mode === "MONTHLY") {
+        const month = item.months.find((m) => m.name === target.monthName);
+        if (
+          month &&
+          (getPaymentsTotal(month) > 0 || normalizeMoney(month.amountPaid) > 0 || month.status === "Paid" || month.status === "Partial")
+        ) {
+          blocked.push(`${item.label} (${month.name})`);
+        }
+      } else if (item.mode === "ONE_TIME") {
+        if (getPaymentsTotal(item) > 0 || normalizeMoney(item.amountPaid) > 0 || item.status === "Paid" || item.status === "Partial") {
+          blocked.push(item.label);
+        }
+      }
+    }
+
+    if (blocked.length > 0) {
+      return res.status(400).json({
+        error: `Cannot deallocate paid fees (${blocked.join(", ")}). Revert payment first.`,
+      });
+    }
+
+    for (const target of targets) {
+      const item = fee.items.id(target.itemId);
+      if (!item) continue;
+
+      if (target.kind === "MONTH" && item.mode === "MONTHLY") {
+        item.months = item.months.filter((m) => m.name !== target.monthName);
+      } else if (item.mode === "ONE_TIME") {
+        fee.items = fee.items.filter((entry) => String(entry._id) !== String(item._id));
+      }
+    }
+
+    fee.items = fee.items.filter((item) => item.mode !== "MONTHLY" || (item.months && item.months.length > 0));
+
+    recomputeTotals(fee);
+    await fee.save();
+    res.json(fee);
+  } catch (err) {
+    console.error("Error deallocating fee entries", err);
+    res.status(500).json({ error: err.message || "Failed to deallocate selected fees" });
+  }
+});
+
 // Delete entire plan (reset)
 router.delete("/:feeId", authorize(...FEE_DELETE_ROLES), async (req, res) => {
   try {

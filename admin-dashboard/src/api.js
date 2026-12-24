@@ -222,6 +222,10 @@ export const feesAPI = {
 
   recordItemPayment: (feeId, data) => api.patch(`/fees/${feeId}/item-payment`, data),
 
+  updateExemptions: (feeId, data) => api.patch(`/fees/${feeId}/exemptions`, data),
+
+  deallocate: (feeId, data) => api.post(`/fees/${feeId}/deallocate`, data),
+
   // delete/reset plan
   removePlan: (feeId) => api.delete(`/fees/${feeId}`),
 };

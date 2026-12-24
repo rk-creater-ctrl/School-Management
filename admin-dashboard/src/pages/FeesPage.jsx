@@ -1,62 +1,60 @@
 // src/pages/FeesPage.jsx
-/* eslint-disable react-hooks/immutability */
 import { useEffect, useMemo, useState } from "react";
-import { studentsAPI, feesAPI } from "../api";
 import { Link } from "react-router-dom";
+import { Search } from "lucide-react";
+import { studentsAPI } from "../api";
 import AcademicYearSelect from "../components/AcademicYearSelect";
 import { getCurrentAcademicYear } from "../utils/academicYear";
 import { canUseRole, getStoredUser } from "../permissions";
 
 function FeesPage() {
   const [students, setStudents] = useState([]);
-  const [fees, setFees] = useState([]);
   const [classes, setClasses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [search, setSearch] = useState("");
-  const [selectedClass, setSelectedClass] = useState("all");
+  const [validationMessage, setValidationMessage] = useState("");
+
+  const [selectedClass, setSelectedClass] = useState("");
+  const [selectedSection, setSelectedSection] = useState("");
+  const [searchDetails, setSearchDetails] = useState("");
+  const [quickFilter, setQuickFilter] = useState("");
   const [activeYear, setActiveYear] = useState(getCurrentAcademicYear());
+
+  const [appliedQuery, setAppliedQuery] = useState(null);
+  const [sortState, setSortState] = useState({ key: "name", dir: "asc" });
+
   const currentUser = getStoredUser();
   const canOpenCollections = canUseRole(["fees.manage"], currentUser);
 
   useEffect(() => {
-    loadData();
+    let active = true;
+    Promise.all([
+      studentsAPI.getAll(),
+      studentsAPI.getClasses().catch(() => ({ data: [] })),
+    ])
+      .then(([studentsRes, classesRes]) => {
+        if (!active) return;
+        setStudents(studentsRes.data || []);
+        setClasses(classesRes.data || []);
+        setError("");
+      })
+      .catch((err) => {
+        console.error(err);
+        if (!active) return;
+        setError(err.response?.data?.error || "Failed to load student records.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
-
-  async function loadData() {
-    try {
-      setLoading(true);
-      setError("");
-      const [studentsRes, feesRes, classesRes] = await Promise.all([
-        studentsAPI.getAll(),
-        feesAPI.getAll(),
-        studentsAPI.getClasses().catch(() => ({ data: [] })),
-      ]);
-      setStudents(studentsRes.data || []);
-      setFees(feesRes.data || []);
-      setClasses(classesRes.data || []);
-    } catch (err) {
-      console.error(err);
-      setError(
-        err.response?.data?.error ||
-          "Failed to load fee records."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  // Map studentId+year -> plan
-  const plansByStudentYear = fees.reduce((acc, fee) => {
-    const sid = fee.student;
-    const key = `${sid}-${fee.academicYear}`;
-    acc[key] = fee;
-    return acc;
-  }, {});
 
   const classOptions = useMemo(() => {
     const names = new Set([
-      ...classes,
+      ...(classes || []),
       ...students.map((student) => student.className).filter(Boolean),
     ]);
 
@@ -65,276 +63,348 @@ function FeesPage() {
     );
   }, [classes, students]);
 
-  // Filter students by search and class
-  const normalizedSearch = search.trim().toLowerCase();
-  const filteredStudents = students.filter((s) => {
-    const matchesClass = selectedClass === "all" || s.className === selectedClass;
-    if (!matchesClass) return false;
-    if (normalizedSearch === "") return true;
-
-    const name = s.name?.toLowerCase() || "";
-    const adm = String(s.admissionNo || "").toLowerCase();
-    const cls = s.className?.toLowerCase() || "";
-    return (
-      name.includes(normalizedSearch) ||
-      adm.includes(normalizedSearch) ||
-      cls.includes(normalizedSearch)
+  const sectionOptions = useMemo(() => {
+    const pool =
+      selectedClass && selectedClass !== "__all__"
+        ? students.filter((student) => student.className === selectedClass)
+        : students;
+    const sections = new Set(
+      pool.map((student) => String(student.section || "").trim()).filter(Boolean)
     );
-  });
-
-  const studentsByClass = useMemo(() => {
-    const groups = filteredStudents.reduce((acc, student) => {
-      const className = student.className || "Unassigned";
-      acc[className] = [...(acc[className] || []), student];
-      return acc;
-    }, {});
-
-    return Object.entries(groups).sort(([a], [b]) =>
+    return Array.from(sections).sort((a, b) =>
       a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" })
     );
-  }, [filteredStudents]);
+  }, [selectedClass, students]);
+
+  function handleClassChange(value) {
+    setSelectedClass(value);
+    setSelectedSection("");
+    setValidationMessage("");
+  }
+
+  function runClassSectionSearch(event) {
+    if (event) event.preventDefault();
+    if (!selectedClass && !searchDetails.trim()) {
+      setValidationMessage("Please select a Class or enter Student Name / Scholar No to search.");
+      return;
+    }
+    setValidationMessage("");
+    setQuickFilter("");
+    setAppliedQuery({
+      mode: "class",
+      className: selectedClass,
+      section: selectedSection,
+      details: searchDetails.trim(),
+    });
+  }
+
+  function runDetailsSearch(event) {
+    if (event) event.preventDefault();
+    const details = searchDetails.trim();
+    if (!details && !selectedClass) {
+      setValidationMessage("Enter Student Name, Scholar Number, Admission No, or Mobile to search.");
+      return;
+    }
+    setValidationMessage("");
+    setQuickFilter("");
+    setAppliedQuery({
+      mode: "details",
+      className: selectedClass,
+      section: selectedSection,
+      details,
+    });
+  }
+
+  function handleSelectEnter(event) {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      runClassSectionSearch();
+    }
+  }
+
+  function toggleSort(key) {
+    setSortState((prev) =>
+      prev.key === key
+        ? { key, dir: prev.dir === "asc" ? "desc" : "asc" }
+        : { key, dir: "asc" }
+    );
+  }
+
+  const matchedStudents = useMemo(() => {
+    if (!appliedQuery) return [];
+
+    const detailNeedle = String(appliedQuery.details || "").trim().toLowerCase();
+    const tableNeedle = quickFilter.trim().toLowerCase();
+
+    const filtered = students.filter((student) => {
+      if (appliedQuery.className && appliedQuery.className !== "__all__") {
+        if (student.className !== appliedQuery.className) return false;
+      }
+
+      if (appliedQuery.section) {
+        if (String(student.section || "").trim().toLowerCase() !== appliedQuery.section.toLowerCase()) {
+          return false;
+        }
+      }
+
+      if (detailNeedle) {
+        const haystacks = [
+          student.name,
+          student.scholarNo,
+          student.studentCode,
+          student.admissionNo,
+          student.fatherName,
+          student.mobileNo,
+          student.mobile,
+          student.guardian?.phone,
+        ]
+          .filter(Boolean)
+          .map((value) => String(value).toLowerCase());
+
+        if (!haystacks.some((value) => value.includes(detailNeedle))) return false;
+      }
+
+      if (tableNeedle) {
+        const rowFields = [
+          student.name,
+          student.admissionType || student.admType,
+          student.className,
+          student.section,
+          student.admissionNo,
+          student.scholarNo,
+          student.fatherName,
+          student.mobileNo || student.mobile || student.guardian?.phone,
+        ]
+          .filter(Boolean)
+          .map((value) => String(value).toLowerCase());
+
+        if (!rowFields.some((value) => value.includes(tableNeedle))) return false;
+      }
+
+      return true;
+    });
+
+    const dirMultiplier = sortState.dir === "asc" ? 1 : -1;
+    return [...filtered].sort((a, b) => {
+      const valA = getStudentSortValue(a, sortState.key);
+      const valB = getStudentSortValue(b, sortState.key);
+      return (
+        valA.localeCompare(valB, undefined, { numeric: true, sensitivity: "base" }) *
+        dirMultiplier
+      );
+    });
+  }, [appliedQuery, quickFilter, sortState, students]);
 
   return (
-    <>
-      {/* header */}
-      <header style={{ marginBottom: 16 }}>
-        <h1
-          style={{
-            margin: 0,
-            fontSize: 24,
-            fontWeight: 700,
-            letterSpacing: -0.03,
-            color: "#f9fafb",
-          }}
-        >
-          Fees
-        </h1>
-        <p
-          style={{
-            margin: "4px 0 0",
-            color: "#9ca3af",
-            fontSize: 13,
-          }}
-        >
-          Manage student fee plans, dues, and payment frequency.
-        </p>
+    <div className="fees-page-shell">
+      <header className="fees-page-top">
+        <div>
+          <h1>Collect Fees</h1>
+          <p>Select class &amp; section or search by student details, then click Search or press Enter.</p>
+        </div>
+        <div className="fees-page-top-actions">
+          <AcademicYearSelect
+            className="fees-year-picker"
+            value={activeYear}
+            onChange={setActiveYear}
+          />
+          {canOpenCollections && (
+            <Link className="secondary-button fees-collections-link" to="/fees/collections">
+              Collections
+            </Link>
+          )}
+        </div>
       </header>
 
-      {error && (
-        <div
-          style={{
-            padding: "10px 12px",
-            marginBottom: 16,
-            borderRadius: 12,
-            background: "rgba(248,113,113,0.14)",
-            color: "#fecaca",
-            border: "1px solid rgba(248,113,113,0.5)",
-            fontSize: 13,
-          }}
-        >
-          {error}
-        </div>
-      )}
+      {error && <div className="inline-alert">{error}</div>}
+      {validationMessage && <div className="inline-alert">{validationMessage}</div>}
 
-      <section className="fees-toolbar">
-        <div className="fees-toolbar-controls">
-          <AcademicYearSelect className="fees-filter-control" value={activeYear} onChange={setActiveYear} />
+      <section className="fees-search-card">
+        <form className="fees-search-grid" onSubmit={runClassSectionSearch}>
+          <div className="fees-search-class-group">
+            <div className="fees-search-fields">
+              <label className="fees-light-field">
+                <span>
+                  Class <em>*</em>
+                </span>
+                <select
+                  value={selectedClass}
+                  onChange={(e) => handleClassChange(e.target.value)}
+                  onKeyDown={handleSelectEnter}
+                >
+                  <option value="">Select</option>
+                  <option value="__all__">All Classes</option>
+                  {classOptions.map((className) => (
+                    <option key={className} value={className}>
+                      {className}
+                    </option>
+                  ))}
+                </select>
+              </label>
 
-          <label className="fees-filter-control">
-            <span>Class</span>
-            <select value={selectedClass} onChange={(e) => setSelectedClass(e.target.value)}>
-              <option value="all">All classes</option>
-              {classOptions.map((className) => (
-                <option key={className} value={className}>{className}</option>
-              ))}
-            </select>
-          </label>
+              <label className="fees-light-field">
+                <span>Section</span>
+                <select
+                  value={selectedSection}
+                  onChange={(e) => {
+                    setSelectedSection(e.target.value);
+                    setValidationMessage("");
+                  }}
+                  onKeyDown={handleSelectEnter}
+                >
+                  <option value="">Select</option>
+                  {sectionOptions.map((section) => (
+                    <option key={section} value={section}>
+                      {section}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
 
-          <div className="fees-search-box">
+            <div className="fees-search-submit-center">
+              <button className="fees-purple-btn" type="submit">
+                <Search size={14} /> Search
+              </button>
+            </div>
+          </div>
+
+          <div className="fees-search-details-group">
+            <label className="fees-light-field">
+              <span>Search by Details</span>
+              <input
+                type="text"
+                value={searchDetails}
+                onChange={(e) => {
+                  setSearchDetails(e.target.value);
+                  setValidationMessage("");
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    runDetailsSearch();
+                  }
+                }}
+                placeholder="Search By Student Name, Scholar Number, Admission No"
+              />
+            </label>
+            <button
+              className="fees-purple-btn fees-details-btn"
+              type="button"
+              onClick={runDetailsSearch}
+            >
+              <Search size={14} /> Search
+            </button>
+          </div>
+        </form>
+      </section>
+
+      {appliedQuery && (
+        <section className="fees-results-card">
+          <div className="fees-results-toolbar">
             <input
+              className="fees-table-filter"
               type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by name, admission no, class..."
-              style={{
-                width: "100%",
-                padding: "8px 32px 8px 12px",
-                borderRadius: 999,
-                border: "1px solid rgba(148,163,184,0.6)",
-                fontSize: 13,
-                outline: "none",
-                background: "rgba(15,23,42,0.85)",
-                color: "#e5e7eb",
-              }}
+              value={quickFilter}
+              onChange={(e) => setQuickFilter(e.target.value)}
+              placeholder="Search..."
             />
+            <span className="fees-results-count">
+              {loading
+                ? "Loading..."
+                : `${matchedStudents.length} ${matchedStudents.length === 1 ? "student" : "students"}`}
+            </span>
           </div>
-        </div>
-        {canOpenCollections && (
-          <Link className="secondary-button" to="/fees/collections" style={{ textDecoration: "none" }}>
-            Collections
-          </Link>
-        )}
-      </section>
 
-      {/* table */}
-      <section>
-        {loading ? (
-          <div
-            style={{
-              padding: 24,
-              textAlign: "center",
-              color: "#9ca3af",
-              fontSize: 13,
-            }}
-          >
-            Loading fees...
-          </div>
-        ) : (
-          <div className="fees-class-stack">
-            {studentsByClass.length === 0 ? (
-              <div className="empty-state">No students found.</div>
-            ) : (
-              studentsByClass.map(([className, classStudents]) => (
-                <article className="fees-class-card" key={className}>
-                  <div className="fees-class-heading">
-                    <div>
-                      <span className="eyebrow">Class</span>
-                      <h3>{className}</h3>
-                    </div>
-                    <strong>{classStudents.length} students</strong>
-                  </div>
-                  <div className="fees-student-table-wrap">
-                    <table className="fees-student-table">
-                      <thead>
-                        <tr>
-                          <Th>Admission No</Th>
-                          <Th>Student name</Th>
-                          <Th>Academic year</Th>
-                          <Th>Total fee</Th>
-                          <Th>Late fees</Th>
-                          <Th>Paid</Th>
-                          <Th>Due</Th>
-                          <Th>Actions</Th>
+          {loading ? (
+            <div className="fees-results-empty">Loading students...</div>
+          ) : (
+            <div className="responsive-table fees-results-table-wrap">
+              <table className="fees-purple-table">
+                <thead>
+                  <tr>
+                    <th>Action</th>
+                    <SortableTh label="Student Name" sortKey="name" sortState={sortState} onSort={toggleSort} />
+                    <SortableTh label="Adm Type" sortKey="admType" sortState={sortState} onSort={toggleSort} />
+                    <SortableTh label="Class" sortKey="className" sortState={sortState} onSort={toggleSort} />
+                    <SortableTh label="Section" sortKey="section" sortState={sortState} onSort={toggleSort} />
+                    <SortableTh label="Admission No" sortKey="admissionNo" sortState={sortState} onSort={toggleSort} />
+                    <SortableTh label="Father's Name" sortKey="fatherName" sortState={sortState} onSort={toggleSort} />
+                    <SortableTh label="Mobile No" sortKey="mobileNo" sortState={sortState} onSort={toggleSort} />
+                  </tr>
+                </thead>
+                <tbody>
+                  {matchedStudents.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="fees-results-empty-cell">
+                        No students matched this filter.
+                      </td>
+                    </tr>
+                  ) : (
+                    matchedStudents.map((student) => {
+                      const collectUrl = `/fees/${student._id}/${activeYear}`;
+                      const mobile =
+                        student.mobileNo || student.mobile || student.guardian?.phone || "";
+                      const admType =
+                        student.admissionType || student.admType || "";
+                      return (
+                        <tr key={student._id}>
+                          <td>
+                            <Link className="fees-collect-pill" to={collectUrl}>
+                              Collect Fees
+                            </Link>
+                          </td>
+                          <td className="fees-cell-strong">
+                            <Link className="fees-student-link" to={collectUrl}>
+                              {String(student.name || "-").toUpperCase()}
+                            </Link>
+                          </td>
+                          <td>{admType}</td>
+                          <td>{student.className || "-"}</td>
+                          <td>{student.section || "-"}</td>
+                          <td>{student.admissionNo || student.scholarNo || "-"}</td>
+                          <td>{String(student.fatherName || "-").toUpperCase()}</td>
+                          <td>{mobile}</td>
                         </tr>
-                      </thead>
-                      <tbody>
-                        {classStudents.map((student, index) => (
-                          <StudentFeeRow
-                            activeYear={activeYear}
-                            index={index}
-                            key={student._id}
-                            plan={plansByStudentYear[`${student._id}-${activeYear}`]}
-                            student={student}
-                          />
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </article>
-              ))
-            )}
-          </div>
-        )}
-      </section>
-    </>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+    </div>
   );
 }
 
-function StudentFeeRow({ activeYear, index, plan, student }) {
-  const total = plan ? plan.totalFee : 0;
-  const late = plan ? getPlanLateFee(plan) : 0;
-  const paid = plan ? plan.paidAmount : 0;
-  const due = plan ? plan.dueAmount : total - paid;
-
+function SortableTh({ label, sortKey, sortState, onSort }) {
+  const isActive = sortState.key === sortKey;
   return (
-    <tr
-      style={{
-        background:
-          index % 2 === 0
-            ? "rgba(15,23,42,0.95)"
-            : "rgba(15,23,42,0.9)",
-      }}
-    >
-      <Td>{student.admissionNo}</Td>
-      <Td>
-        <strong>{student.name}</strong>
-        <small>{student.className || "Unassigned"}</small>
-      </Td>
-      <Td>{activeYear}</Td>
-      <Td>Rs. {total}</Td>
-      <Td style={{ color: late > 0 ? "#fbbf24" : "#d1d5db", fontWeight: late > 0 ? 600 : 400 }}>Rs. {late}</Td>
-      <Td>Rs. {paid}</Td>
-      <Td
-        style={{
-          color: due > 0 ? "#f97373" : "#4ade80",
-          fontWeight: 600,
-        }}
+    <th>
+      <button
+        type="button"
+        className={`fees-sort-header ${isActive ? "active" : ""}`}
+        onClick={() => onSort(sortKey)}
       >
-        Rs. {due}
-      </Td>
-      <Td>
-        <div className="fee-action-options">
-          <Link to={`/fees/${student._id}/${activeYear}?mode=monthly`}>Monthly</Link>
-          <Link to={`/fees/${student._id}/${activeYear}?mode=quarterly`}>Quarterly</Link>
-          <Link to={`/fees/${student._id}/${activeYear}?mode=yearly`}>Yearly</Link>
-        </div>
-      </Td>
-    </tr>
-  );
-}
-
-function Th({ children }) {
-  return (
-    <th
-      style={{
-        textAlign: "left",
-        padding: "10px 12px",
-        borderBottom: "1px solid rgba(148,163,184,0.5)",
-        fontWeight: 600,
-        color: "#e5e7eb",
-        whiteSpace: "nowrap",
-        fontSize: 12,
-      }}
-    >
-      {children}
+        <span>{label}</span>
+        <span className="fees-sort-arrows">
+          {isActive ? (sortState.dir === "asc" ? "▲" : "▼") : "↕"}
+        </span>
+      </button>
     </th>
   );
 }
 
-function Td({ children, style, ...rest }) {
-  return (
-    <td
-      style={{
-        padding: "8px 12px",
-        borderBottom: "1px solid rgba(31,41,55,0.9)",
-        color: "#d1d5db",
-        verticalAlign: "top",
-        ...style,
-      }}
-      {...rest}
-    >
-      {children}
-    </td>
-  );
-}
-
-function getPlanLateFee(plan) {
-  return (plan?.items || []).reduce((sum, item) => {
-    if (item.mode === "ONE_TIME") {
-      return sum + (item.status === "Paid"
-        ? Number(item.lateFeePaidAmount || item.lateFeeDueAmount || 0)
-        : Number(item.lateFeeDueAmount || 0));
-    }
-
-    if (item.mode !== "MONTHLY") return sum;
-
-    return sum + (item.months || []).reduce((monthSum, month) => {
-      const lateFee = month.status === "Paid"
-        ? Number(month.lateFeePaidAmount || month.lateFeeDueAmount || 0)
-        : Number(month.lateFeeDueAmount || 0);
-      return monthSum + lateFee;
-    }, 0);
-  }, 0);
+function getStudentSortValue(student, key) {
+  if (key === "admType") return String(student.admissionType || student.admType || "");
+  if (key === "className") return String(student.className || "");
+  if (key === "section") return String(student.section || "");
+  if (key === "admissionNo") return String(student.admissionNo || student.scholarNo || "");
+  if (key === "fatherName") return String(student.fatherName || "");
+  if (key === "mobileNo") return String(student.mobileNo || student.mobile || student.guardian?.phone || "");
+  return String(student.name || "");
 }
 
 export default FeesPage;
