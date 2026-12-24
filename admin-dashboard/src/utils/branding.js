@@ -33,11 +33,11 @@ export function getSchoolNameForClass(settings = {}, className = "") {
   const defaultName = cleanSchoolName(settings.schoolName || settings.shortName) || "School";
 
   if (isPrePrimaryClass(className)) {
-    return cleanSchoolName(settings.prePrimarySchoolName) || defaultName;
+    return cleanSchoolName(settings.prePrimarySchoolName) || "BELLA MENTE PRE SCHOOL";
   }
 
   if (isClassOneOrHigher(className)) {
-    return cleanSchoolName(settings.primarySchoolName) || defaultName;
+    return cleanSchoolName(settings.primarySchoolName) || "SAVVY MOTHER TODDLER SCHOOL";
   }
 
   return defaultName;
@@ -47,6 +47,20 @@ export function getSchoolLogoForClass(settings = {}, className = "", overrideSch
   const schoolName = cleanSchoolName(overrideSchoolName) || getSchoolNameForClass(settings, className);
   const normalizedName = `${schoolName} ${className}`.toLowerCase();
   const settingsLogo = resolveMediaUrl(settings.logoUrl || "");
+
+  if (isPrePrimaryClass(className)) {
+    if (normalizedName.includes("savvy") || normalizedName.includes("toddler")) {
+      return toddlerLogoUrl;
+    }
+    return bellaMenteLogoUrl;
+  }
+
+  if (isClassOneOrHigher(className)) {
+    if (normalizedName.includes("bella") || normalizedName.includes("mente")) {
+      return bellaMenteLogoUrl;
+    }
+    return toddlerLogoUrl;
+  }
 
   if (normalizedName.includes("savvy") || normalizedName.includes("toddler")) {
     return toddlerLogoUrl;
@@ -118,9 +132,9 @@ function isPrePrimaryClass(className) {
 
 function isClassOneOrHigher(className) {
   const normalized = normalizeClassName(className);
-  if (!normalized) return false;
+  if (!normalized || isPrePrimaryClass(className)) return false;
 
-  if (/^(class)?(1[0-2]|[1-9])(st|nd|rd|th)?[a-z]?$/.test(normalized)) {
+  if (/^(class|std|grade)?(1[0-2]|[1-9])(st|nd|rd|th)?($|[a-z]|section)/.test(normalized)) {
     return true;
   }
 
@@ -149,5 +163,5 @@ function isClassOneOrHigher(className) {
     "x",
     "xi",
     "xii",
-  ].includes(normalized.replace(/^class/, ""));
+  ].includes(normalized.replace(/^(class|std|grade)/, ""));
 }

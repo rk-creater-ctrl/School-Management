@@ -18,9 +18,7 @@ import { extractFeeLedgerRows, formatCurrency } from "../utils/feeReports";
 import { requireRolePassword, requireSuperadminPassword } from "../utils/superadminGuard";
 import { canUseRole, getStoredUser } from "../permissions";
 import { downloadReceiptHtml, printReceiptOnly } from "../utils/receiptPrint";
-import { getSchoolNameForClass, resolveMediaUrl } from "../utils/branding";
-import bellaMenteLogoUrl from "../../bella_mente_pre_schools_logo.jpg";
-import toddlerLogoUrl from "../../toddler_logo.png";
+import { getSchoolLogoForClass, getSchoolNameForClass, resolveMediaUrl } from "../utils/branding";
 
 const paymentMethodOptions = [
   "Cash",
@@ -32,8 +30,10 @@ const paymentMethodOptions = [
   "Other",
 ];
 
-const receiptSchoolDescription =
-  "CBSE Pre-Play, Play, Day Care | Baisa Road, Near Railway Bridge, Katra (Kuthulia), Ward 46, Rewa MP 486001";
+const defaultReceiptSchoolAddress =
+  "BAISA ROAD, NEAR RAILWAY BRIDGE, KATRA (KUTHULIA), WARD 46, REWA (M.P.)";
+const defaultReceiptSchoolEmail = "SAVVYMOTHERSCHOOL@GMAIL.COM";
+const defaultReceiptSchoolPhone = "9425621360";
 
 const feeMonths = [
   "April",
@@ -2337,42 +2337,24 @@ function getSchoolInitials(schoolName) {
   );
 }
 
-function getReceiptLogoUrl(schoolName = "", className = "", fallbackLogoUrl = "") {
-  const normalizedName = `${schoolName} ${className}`.toLowerCase();
-  if (normalizedName.includes("savvy") || normalizedName.includes("toddler")) {
-    return toddlerLogoUrl;
-  }
-  if (
-    normalizedName.includes("bella") ||
-    normalizedName.includes("mente") ||
-    normalizedName.includes("pre school") ||
-    normalizedName.includes("preschool")
-  ) {
-    return bellaMenteLogoUrl;
-  }
-  return fallbackLogoUrl;
+function formatReceiptDdMmYyyy(date) {
+  const validDate = date instanceof Date && !Number.isNaN(date.getTime()) ? date : new Date();
+  const dd = String(validDate.getDate()).padStart(2, "0");
+  const mm = String(validDate.getMonth() + 1).padStart(2, "0");
+  const yyyy = validDate.getFullYear();
+  return `${dd}-${mm}-${yyyy}`;
 }
 
 function useReceiptSchoolBranding(className = "") {
-  const [branding, setBranding] = useState({
-    logoUrl: "",
-    schoolName: "School",
-  });
+  const [settings, setSettings] = useState({});
 
   useEffect(() => {
     let active = true;
     erpAPI
       .list("schoolSettings")
       .then((res) => {
-        const settings = res.data?.[0]?.payload || {};
-        const nextName = getSchoolNameForClass(settings, className);
-        const settingsLogo = String(settings.logoUrl || "").trim();
-        const nextLogo = getReceiptLogoUrl(nextName, className, settingsLogo);
         if (active) {
-          setBranding({
-            logoUrl: nextLogo,
-            schoolName: nextName || "School",
-          });
+          setSettings(res.data?.[0]?.payload || {});
         }
       })
       .catch(() => {});
@@ -2380,9 +2362,26 @@ function useReceiptSchoolBranding(className = "") {
     return () => {
       active = false;
     };
-  }, [className]);
+  }, []);
 
-  return branding;
+  return useMemo(() => {
+    const nextName = getSchoolNameForClass(settings, className);
+    const nextLogo = getSchoolLogoForClass(settings, className, nextName);
+    return {
+      logoUrl: nextLogo,
+      schoolName: nextName || "School",
+      address:
+        String(settings.address || settings.schoolAddress || "").trim() ||
+        defaultReceiptSchoolAddress,
+      email:
+        String(settings.email || settings.schoolEmail || "").trim() ||
+        defaultReceiptSchoolEmail,
+      phone:
+        String(
+          settings.phone || settings.mobile || settings.contactNumber || ""
+        ).trim() || defaultReceiptSchoolPhone,
+    };
+  }, [settings, className]);
 }
 
 function mergeReceiptNotes(receipt, receiptLines) {
@@ -2410,6 +2409,8 @@ function createReceiptDraft(receipt, receiptLines) {
     paymentMode: receipt.paymentMode || "Cash",
     chequeNo: receipt.chequeNo || receipt.checkNo || "",
     accountNo: receipt.accountNo || receipt.accountNumber || "",
+    collectedBy:
+      receipt.collectedBy || receipt.receivedBy || receipt.createdByName || "",
     discountAmount: String(
       receiptLines.reduce((sum, line) => sum + Number(line.concessionAmount || 0), 0)
     ),
@@ -2421,68 +2422,72 @@ function createReceiptDraft(receipt, receiptLines) {
 
 function createReceiptDefaultBlocks(draft) {
   const lines = draft.lines || [];
-  const totalLate = lines.reduce((sum, line) => sum + Number(line.lateFeeAmount || 0), 0);
-  const totalPaid = lines.reduce((sum, line) => sum + Number(line.amount || 0), 0);
-  const totalDiscount = Number(draft.discountAmount || 0);
 
   return [
     {
       id: `summary-${Date.now()}-1`,
       type: "table",
       columns: ["Fee Name", "Amount", "Discount", "Paid"],
-      rows: [
-        ...lines.map((line, index) => ({
-          id: `line-${line.id || index}`,
-          cells: [
-            `${line.label}${line.period && line.period !== "-" ? ` ${line.period}` : ""}`,
-            formatCurrency(line.baseAmount),
-            formatCurrency(line.concessionAmount || 0),
-            formatCurrency(line.amount),
-          ],
-        })),
-        totalLate
-          ? {
-              id: "total-late-fee",
-              cells: ["Total Fine", "", "", formatCurrency(totalLate)],
-            }
-          : null,
-        totalDiscount
-          ? {
-              id: "total-discount",
-              cells: ["Total Discount", "", formatCurrency(totalDiscount), formatCurrency(0)],
-            }
-          : null,
-        {
-          id: "total-paid",
-          cells: ["Total Paid", "", "", formatCurrency(totalPaid)],
-        },
-      ].filter(Boolean),
+      rows: lines.map((line, index) => ({
+        id: `line-${line.id || index}`,
+        cells: [
+          `${line.label}${line.period && line.period !== "-" ? ` ${line.period}` : ""}`,
+          formatCurrency(line.baseAmount),
+          formatCurrency(line.concessionAmount || 0),
+          formatCurrency(line.amount),
+        ],
+      })),
     },
-    draft.note
-      ? {
-          id: `note-${Date.now()}-1`,
-          type: "text",
-          text: draft.note,
-        }
-      : null,
-  ].filter(Boolean);
+  ];
 }
 
 function ReceiptModal({ onClose, receipt, student }) {
   const receiptClassName = student?.className || receipt.className || "";
-  const { logoUrl, schoolName } = useReceiptSchoolBranding(receiptClassName);
+  const receiptSection = student?.section || receipt.section || "";
+  const { logoUrl, schoolName, address, email, phone } =
+    useReceiptSchoolBranding(receiptClassName);
 
   const receiptLines = useMemo(
     () => (receipt.lines?.length ? receipt.lines : [receipt]),
     [receipt]
   );
 
-  const [printOrientation, setPrintOrientation] = useState("landscape");
+  const [printOrientation, setPrintOrientation] = useState("portrait");
   const [draft] = useState(() => createReceiptDraft(receipt, receiptLines));
   const receiptRef = useRef(null);
   const paidDate = parseDateInput(draft.paidDate);
   const receiptMobileNo =
     student?.mobileNo || student?.mobile || receipt.mobileNo || receipt.mobile || "";
+  const receiptScholarNo =
+    student?.scholarNo ||
+    student?.admissionNo ||
+    receipt.scholarNo ||
+    receipt.admissionNo ||
+    "-";
+  const receiptClassDisplay = receiptSection
+    ? `${receiptClassName || "-"} (${receiptSection})`
+    : receiptClassName || "-";
+  const totalBaseAmount = draft.lines.reduce(
+    (sum, line) => sum + Number(line.baseAmount || 0),
+    0
+  );
+  const totalFineAmount = draft.lines.reduce(
+    (sum, line) => sum + Number(line.lateFeeAmount || 0),
+    0
+  );
+  const totalDiscountAmount = Number(draft.discountAmount || 0);
+  const totalPaidAmount = draft.lines.reduce(
+    (sum, line) => sum + Number(line.amount || 0),
+    0
+  );
+  const storedUserName = String(getStoredUser()?.name || "").trim();
+  const collectedByName = String(draft.collectedBy || storedUserName || "").trim();
+  const remarksSummary = [
+    draft.note,
+    collectedByName ? `Collected By: ${collectedByName.toUpperCase()}` : "",
+  ]
+    .filter(Boolean)
+    .join(" | ");
   const [blocks, setBlocks] = useState(() => createReceiptDefaultBlocks(draft));
 
   function addTextBlock() {
@@ -2529,8 +2534,8 @@ function ReceiptModal({ onClose, receipt, student }) {
         {blocks.map((block) => {
           if (block.type === "text") {
             return (
-              <section key={block.id} className="receipt-note-box">
-                <span>Note</span>
+              <section key={block.id} className="receipt-extra-note">
+                <span>Note: </span>
                 <p style={{ whiteSpace: "pre-wrap" }}>{block.text || " "}</p>
               </section>
             );
@@ -2562,13 +2567,35 @@ function ReceiptModal({ onClose, receipt, student }) {
           return null;
         })}
 
-        <footer className="receipt-footer">
-          <span>Amount received for the period shown above.</span>
-          <div className="receipt-signature">
-            <span>For {schoolName}</span>
-            <strong>Authorized Signatory</strong>
+        <div className="receipt-summary-footer">
+          <div className="receipt-totals-block">
+            <div className="receipt-total-row">
+              <span>Total Amount:</span>
+              <strong>{formatCurrency(totalBaseAmount)}</strong>
+            </div>
+            <div className="receipt-total-row">
+              <span>Total Fine:</span>
+              <strong>{formatCurrency(totalFineAmount)}</strong>
+            </div>
+            <div className="receipt-total-row">
+              <span>Total Discount:</span>
+              <strong>{formatCurrency(totalDiscountAmount)}</strong>
+            </div>
+            <div className="receipt-total-row is-grand">
+              <strong>Total Paid:</strong>
+              <strong>{formatCurrency(totalPaidAmount)}</strong>
+            </div>
           </div>
-        </footer>
+
+          <div className="receipt-remarks-row">
+            <strong>Remarks:</strong>{" "}
+            <span>{remarksSummary || "-"}</span>
+          </div>
+
+          <div className="receipt-signature-line">
+            <span>Authorized Signature</span>
+          </div>
+        </div>
       </>
     );
   }
@@ -2707,11 +2734,16 @@ function ReceiptModal({ onClose, receipt, student }) {
         <div className={`receipt-a4-page ${printOrientation}`} ref={receiptRef}>
           <div className="receipt-two-up">
             {[
-              { label: "Student Copy" },
-              { label: "School Copy" },
+              { label: "(STUDENT COPY)" },
+              { label: "(SCHOOL COPY)" },
             ].map((copy) => (
               <article key={copy.label} className="receipt-copy">
                 <article className={`receipt-print-area ${printOrientation}`}>
+                  <div className="receipt-copy-head">
+                    <span>MOB. NO. {phone}</span>
+                    <strong>{copy.label}</strong>
+                  </div>
+
                   <header className="receipt-header">
                     <div className="receipt-school-brand">
                       {logoUrl ? (
@@ -2721,12 +2753,14 @@ function ReceiptModal({ onClose, receipt, student }) {
                           {getSchoolInitials(schoolName)}
                         </div>
                       )}
-                      <div>
+                      <div className="receipt-school-text">
                         <h2>{schoolName}</h2>
-                        <p className="receipt-school-description">{receiptSchoolDescription}</p>
+                        <p className="receipt-school-description">{address}</p>
+                        <p className="receipt-school-email">EMAIL: {String(email || "").toUpperCase()}</p>
                       </div>
                     </div>
                   </header>
+
                   <div className="receipt-title-pill">
                     Fee Receipt {receipt.academicYear || ""}
                   </div>
@@ -2738,55 +2772,27 @@ function ReceiptModal({ onClose, receipt, student }) {
                     </div>
                     <div>
                       <span>Date</span>
-                      <strong>{paidDate.toLocaleDateString("en-IN")}</strong>
+                      <strong>{formatReceiptDdMmYyyy(paidDate)}</strong>
                     </div>
                     <div>
-                      <span>Student</span>
-                      <strong>{student?.name || receipt.studentName || "-"}</strong>
+                      <span>Student Name</span>
+                      <strong>{String(student?.name || receipt.studentName || "-").toUpperCase()}</strong>
                     </div>
                     <div>
                       <span>Class</span>
-                      <strong>{student?.className || receipt.className || "-"}</strong>
+                      <strong>{receiptClassDisplay}</strong>
                     </div>
                     <div>
-                      <span>Father Name</span>
-                      <strong>{student?.fatherName || receipt.fatherName || "-"}</strong>
+                      <span>Father&apos;s Name</span>
+                      <strong>{String(student?.fatherName || receipt.fatherName || "-").toUpperCase()}</strong>
+                    </div>
+                    <div>
+                      <span>Scholar No.</span>
+                      <strong>{receiptScholarNo}</strong>
                     </div>
                     <div>
                       <span>Mobile No.</span>
                       <strong>{receiptMobileNo || "-"}</strong>
-                    </div>
-                    <div>
-                      <span>Section</span>
-                      <strong>{student?.section || receipt.section || "-"}</strong>
-                    </div>
-                    <div>
-                      <span>Admission No</span>
-                      <strong>{student?.admissionNo || receipt.admissionNo || "-"}</strong>
-                    </div>
-                    <div>
-                      <span>Academic Year</span>
-                      <strong>{receipt.academicYear || "-"}</strong>
-                    </div>
-                    <div>
-                      <span>Paid For</span>
-                      <strong>{receipt.periodRange || receipt.period || "-"}</strong>
-                    </div>
-                    <div>
-                      <span>Payment Medium</span>
-                      <strong>{draft.paymentMode || "Cash"}</strong>
-                    </div>
-                    <div>
-                      <span>Cheque No.</span>
-                      <strong>{draft.chequeNo || "-"}</strong>
-                    </div>
-                    <div>
-                      <span>Account No.</span>
-                      <strong>{draft.accountNo || "-"}</strong>
-                    </div>
-                    <div>
-                      <span>Receipt Type</span>
-                      <strong>{copy.label}</strong>
                     </div>
                   </section>
 

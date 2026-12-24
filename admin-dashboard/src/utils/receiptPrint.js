@@ -182,15 +182,16 @@ export function downloadReceiptHtml(receiptElement, { filename = "receipt", orie
     .receipt-signature { min-width: 34mm; display: grid; gap: 6mm; text-align: center; color: #0f172a; }
     .receipt-signature strong { padding-top: 1.5mm; border-top: 1px solid #475569; font-size: 9px; }
     .receipt-a4-page {
-      width: 297mm;
-      min-height: 210mm;
+      width: ${printOrientation === "landscape" ? "297mm" : "210mm"};
+      min-height: ${printOrientation === "landscape" ? "204mm" : "auto"};
     }
     .receipt-two-up {
       position: relative;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 5mm;
-      height: 210mm;
-      padding: 4mm 5mm;
+      gap: 4mm;
+      height: ${printOrientation === "landscape" ? "204mm" : "auto"};
+      padding: 3mm 4mm;
+      align-items: stretch;
     }
     .receipt-two-up::before {
       content: "";
@@ -200,15 +201,22 @@ export function downloadReceiptHtml(receiptElement, { filename = "receipt", orie
       left: 50%;
       border-left: 1px dashed #9ca3af;
     }
+    .receipt-copy {
+      width: 100%;
+      border: 0;
+      padding: 0;
+      display: flex;
+    }
     .receipt-print-area {
-      min-height: 202mm;
-      height: 202mm;
+      width: 100%;
+      min-height: ${printOrientation === "landscape" ? "192mm" : "112mm"};
+      height: ${printOrientation === "landscape" ? "192mm" : "auto"};
       display: flex;
       flex-direction: column;
-      padding: 3mm;
+      padding: 2.5mm 3mm;
       border: 1px solid #111827;
-      border-radius: 3mm;
-      overflow: hidden;
+      border-radius: 2.5mm;
+      overflow: visible;
       color: #000000;
       font-family: Arial, Helvetica, sans-serif;
     }
@@ -217,92 +225,111 @@ export function downloadReceiptHtml(receiptElement, { filename = "receipt", orie
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      margin-bottom: 3mm;
+      margin-bottom: 2mm;
       color: #000000;
-      font-size: 12px;
+      font-size: 9px;
+      font-weight: 700;
       line-height: 1.1;
     }
     .receipt-copy-head strong {
       color: #0057ff;
-      font-size: 10px;
+      font-size: 8.5px;
       font-weight: 800;
     }
     .receipt-header {
+      display: flex;
       justify-content: center;
       gap: 0;
       padding-bottom: 0;
       border-bottom: 0;
     }
     .receipt-school-brand {
+      display: flex;
+      align-items: center;
       justify-content: center;
-      gap: 8px;
+      gap: 6px;
       text-align: left;
+      min-width: 0;
     }
     .receipt-school-brand img,
     .receipt-logo-fallback {
-      width: 13mm;
-      height: 13mm;
-      flex-basis: 13mm;
+      width: 11mm;
+      height: 11mm;
+      flex: 0 0 11mm;
+      object-fit: contain;
       border: 0;
-      border-radius: 0;
+      border-radius: 999px;
       background: transparent;
     }
+    .receipt-school-text {
+      min-width: 0;
+    }
     .receipt-header h2 {
+      margin: 0;
       color: #111111;
-      font-size: 11px;
+      font-size: 9.8px;
+      font-weight: 800;
       line-height: 1.15;
       text-transform: uppercase;
     }
-    .receipt-school-description {
-      max-width: 70mm;
-      margin: .8mm 0 0;
+    .receipt-school-description,
+    .receipt-school-email {
+      max-width: 72mm;
+      margin: .5mm 0 0;
       color: #111111;
-      font-size: 7px;
+      font-size: 6.5px;
+      font-weight: 700;
       line-height: 1.25;
       text-transform: uppercase;
     }
     .receipt-title-pill {
       width: fit-content;
-      margin: 3mm auto 2.5mm;
-      padding: 1.7mm 5mm;
-      border-radius: 3mm;
+      margin: 2mm auto 1.8mm;
+      padding: 1.3mm 4.5mm;
+      border-radius: 2.5mm;
       color: #ffffff;
       background: #4b008f;
-      font-size: 11px;
+      font-size: 9.5px;
       font-weight: 800;
       line-height: 1;
       text-align: center;
     }
     .receipt-info-grid {
+      display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: .8mm 5mm;
-      margin: 0 0 1.5mm;
+      gap: .6mm 3mm;
+      margin: 0 0 1.4mm;
     }
     .receipt-info-grid div {
-      grid-template-columns: 20mm 1fr;
+      display: grid;
+      grid-template-columns: 18mm 1fr;
       gap: 1mm;
+      align-items: baseline;
       padding-bottom: 0;
       border-bottom: 0;
     }
     .receipt-info-grid span,
     .receipt-info-grid strong {
       color: #000000;
-      font-size: 7.5px;
+      font-size: 7.2px;
       line-height: 1.2;
     }
     .receipt-info-grid span { font-weight: 700; }
+    .receipt-info-grid strong { font-weight: 600; }
     .receipt-lines {
-      margin: 1mm 0 0;
+      width: 100%;
+      margin: .8mm 0 0;
       border-collapse: collapse;
-      font-size: 7.8px;
-      line-height: 1.25;
+      font-size: 7.2px;
+      line-height: 1.2;
     }
     .receipt-lines th,
     .receipt-lines td {
-      padding: .7mm 1mm;
+      padding: .55mm .8mm;
       border: 0;
       color: #000000;
       background: transparent;
+      text-align: left;
     }
     .receipt-lines thead {
       border-top: 1px dashed #9ca3af;
@@ -317,53 +344,45 @@ export function downloadReceiptHtml(receiptElement, { filename = "receipt", orie
     .receipt-lines td:not(:first-child) {
       text-align: right;
     }
-    .receipt-lines tbody tr:last-child td {
-      font-weight: 800;
+    .receipt-extra-note {
+      margin-top: 1.5mm;
+      font-size: 7.2px;
+      color: #000000;
     }
-    .receipt-note-box {
-      min-height: 0;
+    .receipt-extra-note span { font-weight: 700; }
+    .receipt-extra-note p { display: inline; margin: 0; }
+    .receipt-summary-footer {
       margin-top: auto;
-      padding: 2mm 1mm 0;
-      border: 0;
+      padding-top: 1.6mm;
       border-top: 1px solid #111827;
-      border-radius: 0;
       color: #000000;
-      background: transparent;
+      font-size: 7.4px;
+      line-height: 1.3;
     }
-    .receipt-note-box span {
-      display: inline;
-      color: #000000;
-      font-size: 7.5px;
-      letter-spacing: 0;
-      text-transform: none;
+    .receipt-totals-block {
+      display: grid;
+      gap: .4mm;
     }
-    .receipt-note-box p {
-      display: inline;
-      min-height: 0;
-      color: #000000;
-      font-size: 7.5px;
+    .receipt-total-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
     }
-    .receipt-footer {
+    .receipt-total-row span { font-weight: 600; }
+    .receipt-total-row strong { font-weight: 700; }
+    .receipt-total-row.is-grand strong { font-weight: 800; }
+    .receipt-remarks-row {
       margin-top: 1mm;
-      padding-top: 0;
-      border-top: 0;
-      color: #000000;
-      font-size: 7.5px;
+      font-size: 7.2px;
     }
-    .receipt-footer > span { visibility: hidden; }
-    .receipt-signature {
-      min-width: 34mm;
-      gap: 4mm;
-      margin-left: auto;
-    }
-    .receipt-signature span { display: none; }
-    .receipt-signature strong {
-      padding-top: 0;
-      border-top: 0;
-      color: #000000;
-      font-size: 7.5px;
+    .receipt-remarks-row strong { font-weight: 800; }
+    .receipt-signature-line {
+      margin-top: 2mm;
+      text-align: right;
+      font-size: 7.2px;
       font-style: italic;
-      font-weight: 500;
+      font-weight: 600;
     }
   </style>
 </head>
