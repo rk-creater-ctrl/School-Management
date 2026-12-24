@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
+  Ban,
   Edit3,
   FileDown,
   IndianRupee,
@@ -8,15 +9,16 @@ import {
   List,
   Plus,
   Printer,
+  RotateCcw,
   Search,
-  Trash2,
   UserRound,
 } from "lucide-react";
 import { studentsAPI } from "../api";
 import { canUseRole, getStoredUser } from "../permissions";
-import { requireSuperadminPassword } from "../utils/superadminGuard";
+import { requireRolePassword } from "../utils/superadminGuard";
 import { getCurrentAcademicYear } from "../utils/academicYear";
 import { resolveMediaUrl } from "../utils/branding";
+import { mergeClassOptions } from "../utils/classes";
 
 function StudentsPage() {
   const [students, setStudents] = useState([]);
@@ -29,12 +31,12 @@ function StudentsPage() {
   const [admissionType, setAdmissionType] = useState("All");
   const [searchDetails, setSearchDetails] = useState("");
   const [quickFilter, setQuickFilter] = useState("");
+  const [showDisabled, setShowDisabled] = useState(false);
   const [viewMode, setViewMode] = useState("list");
   const [sortState, setSortState] = useState({ key: "name", dir: "asc" });
 
   const navigate = useNavigate();
   const currentUser = getStoredUser();
-  const isSuperadmin = currentUser?.role === "superadmin";
   const canCreate = canUseRole(["students.create", "students.manage"], currentUser);
   const canEdit = canUseRole(["students.edit", "students.manage"], currentUser);
   const canViewFees = canUseRole(["fees.view"], currentUser);
@@ -68,30 +70,54 @@ function StudentsPage() {
     };
   }, []);
 
-  async function handleDelete(studentId) {
-    const ok = await requireSuperadminPassword("delete this student");
+  async function handleToggleDisable(student) {
+    const isDisabled = ["disabled", "inactive"].includes(
+      String(student.status || "").toLowerCase()
+    );
+    const nextStatus = isDisabled ? "active" : "disabled";
+
+    const ok = await requireRolePassword(
+      isDisabled ? "re-activate this student" : "disable this student",
+      ["superadmin", "admin"]
+    );
     if (!ok) return;
 
+    let disableReason = student.disableReason || "";
+    if (!isDisabled) {
+      const reason = window.prompt(
+        `Enter reason for disabling ${student.name} (optional):`,
+        "TC Issued / Left School"
+      );
+      if (reason === null) return;
+      disableReason = reason.trim();
+    } else {
+      disableReason = "";
+    }
+
     try {
-      await studentsAPI.remove(studentId);
-      setStudents((prev) => prev.filter((s) => s._id !== studentId));
+      await studentsAPI.update(student._id, {
+        status: nextStatus,
+        disableReason,
+      });
+      setStudents((prev) =>
+        prev.map((s) =>
+          s._id === student._id
+            ? { ...s, status: nextStatus, disableReason }
+            : s
+        )
+      );
     } catch (err) {
       console.error(err);
       setError(
-        err.response?.data?.error || "Failed to delete student. Please try again."
+        err.response?.data?.error || "Failed to update student status. Please try again."
       );
     }
   }
 
-  const classOptions = useMemo(() => {
-    const names = new Set([
-      ...(classes || []),
-      ...students.map((s) => s.className).filter(Boolean),
-    ]);
-    return Array.from(names).sort((a, b) =>
-      String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" })
-    );
-  }, [classes, students]);
+  const classOptions = useMemo(
+    () => mergeClassOptions(classes, students),
+    [classes, students]
+  );
 
   const sectionOptions = useMemo(() => {
     const pool = selectedClass
@@ -108,6 +134,10 @@ function StudentsPage() {
     const tableNeedle = quickFilter.trim().toLowerCase();
 
     const filtered = students.filter((s) => {
+      const isDisabled = ["disabled", "inactive"].includes(
+        String(s.status || "").toLowerCase()
+      );
+      if (!showDisabled && isDisabled) return false;
       if (selectedClass && s.className !== selectedClass) return false;
       if (selectedSection && String(s.section || "").trim() !== selectedSection) {
         return false;
@@ -180,6 +210,7 @@ function StudentsPage() {
     searchDetails,
     selectedClass,
     selectedSection,
+    showDisabled,
     sortState,
     students,
   ]);
@@ -348,6 +379,14 @@ function StudentsPage() {
           </div>
 
           <div className="student-export-tools">
+            <label className="collect-check-label" style={{ fontSize: 12.5 }}>
+              <input
+                type="checkbox"
+                checked={showDisabled}
+                onChange={(e) => setShowDisabled(e.target.checked)}
+              />
+              <span>Show Disabled</span>
+            </label>
             <input
               type="text"
               className="fees-table-filter"
@@ -494,14 +533,32 @@ function StudentsPage() {
                               <IndianRupee size={12} />
                             </button>
                           )}
-                          {isSuperadmin && (
+                          {canEdit && (
                             <button
                               type="button"
-                              className="student-circle-btn slate"
-                              title="Delete Student"
-                              onClick={() => handleDelete(s._id)}
+                              className={`student-circle-btn ${
+                                ["disabled", "inactive"].includes(
+                                  String(s.status || "").toLowerCase()
+                                )
+                                  ? "green"
+                                  : "slate"
+                              }`}
+                              title={
+                                ["disabled", "inactive"].includes(
+                                  String(s.status || "").toLowerCase()
+                                )
+                                  ? "Re-Activate Student"
+                                  : "Disable Student"
+                              }
+                              onClick={() => handleToggleDisable(s)}
                             >
-                              <Trash2 size={12} />
+                              {["disabled", "inactive"].includes(
+                                String(s.status || "").toLowerCase()
+                              ) ? (
+                                <RotateCcw size={12} />
+                              ) : (
+                                <Ban size={12} />
+                              )}
                             </button>
                           )}
                         </div>

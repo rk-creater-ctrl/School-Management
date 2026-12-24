@@ -4,6 +4,7 @@ import { Download, KeyRound, Plus, RotateCcw, Save, Search, Trash2, Upload } fro
 import { authAPI, erpAPI, studentsAPI, uploadsAPI } from "../api";
 import { canUseRole, getStoredUser } from "../permissions";
 import { resolveMediaUrl } from "../utils/branding";
+import { mergeClassOptions } from "../utils/classes";
 
 const toolTabs = [
   { id: "mobile", label: "Mobile No Update" },
@@ -108,15 +109,10 @@ function StudentToolsPage() {
     }
   }
 
-  const classOptions = useMemo(() => {
-    const names = new Set([
-      ...(classes || []),
-      ...students.map((s) => s.className).filter(Boolean),
-    ]);
-    return Array.from(names).sort((a, b) =>
-      String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" })
-    );
-  }, [classes, students]);
+  const classOptions = useMemo(
+    () => mergeClassOptions(classes, students),
+    [classes, students]
+  );
 
   const sectionOptions = useMemo(() => {
     const pool = selectedClass
@@ -687,19 +683,19 @@ function StudentToolsPage() {
                 <span>
                   Bulk Update Checked ({selectedIds.length}):
                 </span>
-                <input
-                  type="text"
+                <select
                   className="erp-table-input"
+                  style={{ maxWidth: 200 }}
                   value={bulkClassTarget}
                   onChange={(e) => setBulkClassTarget(e.target.value)}
-                  placeholder="Target Class (e.g. 5th)"
-                  list="erp-class-datalist"
-                />
-                <datalist id="erp-class-datalist">
+                >
+                  <option value="">Select Target Class</option>
                   {classOptions.map((c) => (
-                    <option key={c} value={c} />
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
                   ))}
-                </datalist>
+                </select>
                 <input
                   type="text"
                   className="erp-table-input"
@@ -1047,14 +1043,20 @@ function StudentToolsPage() {
                           {activeTool === "class" && (
                             <>
                               <td>
-                                <input
-                                  type="text"
+                                <select
                                   className="erp-table-input"
                                   value={getValue(student, "className")}
                                   onChange={(e) =>
                                     updateField(student._id, "className", e.target.value)
                                   }
-                                />
+                                >
+                                  <option value="">Select Class</option>
+                                  {classOptions.map((c) => (
+                                    <option key={c} value={c}>
+                                      {c}
+                                    </option>
+                                  ))}
+                                </select>
                               </td>
                               <td>
                                 <input

@@ -1,13 +1,13 @@
 // src/pages/StudentFormPage.jsx
-/* eslint-disable react-hooks/immutability */
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import { studentsAPI, uploadsAPI } from "../api";
 import { resolveMediaUrl } from "../utils/branding";
+import { mergeClassOptions } from "../utils/classes";
 import { requireSuperadminPassword } from "../utils/superadminGuard";
 
 function StudentFormPage() {
-  const { id } = useParams(); // undefined for "new"
+  const { id } = useParams();
   const navigate = useNavigate();
   const isEdit = Boolean(id);
 
@@ -28,6 +28,8 @@ function StudentFormPage() {
     photoUrl: "",
     house: "",
     status: "active",
+    disableReason: "",
+    admissionType: "New",
 
     fatherName: "",
     motherName: "",
@@ -63,77 +65,98 @@ function StudentFormPage() {
   const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [knownClasses, setKnownClasses] = useState([]);
+
+  const classOptions = useMemo(
+    () =>
+      mergeClassOptions(
+        knownClasses,
+        form.className ? [{ className: form.className }] : []
+      ),
+    [form.className, knownClasses]
+  );
 
   useEffect(() => {
-    if (isEdit) {
-      loadStudent();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
+    studentsAPI
+      .getClasses()
+      .then((res) => setKnownClasses(res.data || []))
+      .catch(() => {});
+  }, []);
 
-  async function loadStudent() {
-    try {
-      setLoading(true);
-      setError("");
-      const res = await studentsAPI.getById(id);
-      const s = res.data;
-      setForm({
-        admissionNo: s.admissionNo || "",
-        name: s.name || "",
-        studentCode: s.studentCode || "",
-        email: s.email || "",
+  useEffect(() => {
+    if (!isEdit) return;
+    let active = true;
+    studentsAPI
+      .getById(id)
+      .then((res) => {
+        if (!active) return;
+        const s = res.data;
+        setForm({
+          admissionNo: s.admissionNo || "",
+          name: s.name || "",
+          studentCode: s.studentCode || "",
+          email: s.email || "",
 
-        className: s.className || "",
-        classId: s.classId || "",
-        section: s.section || "",
-        rollNo: s.rollNo || "",
-        medium: s.medium || "",
-        enrolmentNo: s.enrolmentNo || "",
-        scholarNo: s.scholarNo || "",
-        sssmid: s.sssmid || "",
-        photoUrl: s.photoUrl || "",
-        house: s.house || "",
-        status: s.status || "active",
+          className: s.className || "",
+          classId: s.classId || "",
+          section: s.section || "",
+          rollNo: s.rollNo || "",
+          medium: s.medium || "",
+          enrolmentNo: s.enrolmentNo || "",
+          scholarNo: s.scholarNo || "",
+          sssmid: s.sssmid || "",
+          photoUrl: s.photoUrl || "",
+          house: s.house || "",
+          status: s.status || "active",
+          disableReason: s.disableReason || "",
+          admissionType: s.admissionType || "New",
 
-        fatherName: s.fatherName || "",
-        motherName: s.motherName || "",
-        guardianName: s.guardian?.name || "",
-        guardianRelation: s.guardian?.relation || "",
-        guardianPhone: s.guardian?.phone || "",
-        guardianEmail: s.guardian?.email || "",
-        guardianOccupation: s.guardian?.occupation || "",
+          fatherName: s.fatherName || "",
+          motherName: s.motherName || "",
+          guardianName: s.guardian?.name || "",
+          guardianRelation: s.guardian?.relation || "",
+          guardianPhone: s.guardian?.phone || "",
+          guardianEmail: s.guardian?.email || "",
+          guardianOccupation: s.guardian?.occupation || "",
 
-        dob: s.dob ? s.dob.slice(0, 10) : "",
-        gender: s.gender || "",
-        category: s.category || "",
-        bloodGroup: s.medical?.bloodGroup || "",
-        allergies: s.medical?.allergies || "",
-        chronicConditions: s.medical?.chronicConditions || "",
-        emergencyContact: s.medical?.emergencyContact || "",
-        doctorName: s.medical?.doctorName || "",
+          dob: s.dob ? s.dob.slice(0, 10) : "",
+          gender: s.gender || "",
+          category: s.category || "",
+          bloodGroup: s.medical?.bloodGroup || "",
+          allergies: s.medical?.allergies || "",
+          chronicConditions: s.medical?.chronicConditions || "",
+          emergencyContact: s.medical?.emergencyContact || "",
+          doctorName: s.medical?.doctorName || "",
 
-        mobileNo: s.mobileNo || "",
-        aadharNo: s.aadharNo || "",
-        childId: s.childId || "",
-        familyId: s.familyId || "",
-        udisePenNo: s.udisePenNo || "",
-        apaarId: s.apaarId || "",
+          mobileNo: s.mobileNo || "",
+          aadharNo: s.aadharNo || "",
+          childId: s.childId || "",
+          familyId: s.familyId || "",
+          udisePenNo: s.udisePenNo || "",
+          apaarId: s.apaarId || "",
 
-        bankName: s.bankName || "",
-        accountNo: s.accountNo || "",
-        ifscCode: s.ifscCode || "",
+          bankName: s.bankName || "",
+          accountNo: s.accountNo || "",
+          ifscCode: s.ifscCode || "",
 
-        address: s.address || "",
+          address: s.address || "",
+        });
+      })
+      .catch((err) => {
+        console.error(err);
+        if (!active) return;
+        setError(
+          err.response?.data?.error || "Failed to load student. Try again."
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
-    } catch (err) {
-      console.error(err);
-      setError(
-        err.response?.data?.error || "Failed to load student. Try again."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }
+
+    return () => {
+      active = false;
+    };
+  }, [id, isEdit]);
 
   function handleChange(e) {
     const { name, value } = e.target;
@@ -147,7 +170,7 @@ function StudentFormPage() {
       setError("");
 
       if (!form.admissionNo || !form.name || !form.className) {
-        alert("Admission No, Name, and Class are required");
+        setError("Admission No, Name, and Class are required.");
         setSaving(false);
         return;
       }
@@ -198,14 +221,14 @@ function StudentFormPage() {
   if (loading) {
     return (
       <div>
-        <Link to="/students" style={{ fontSize: 13, color: "#60a5fa" }}>
+        <Link to="/students" style={{ fontSize: 13, color: "#530d84", fontWeight: 600 }}>
           ← Back to students
         </Link>
         <div
           style={{
             padding: 24,
             textAlign: "center",
-            color: "#9ca3af",
+            color: "#475569",
             fontSize: 13,
           }}
         >
@@ -218,7 +241,7 @@ function StudentFormPage() {
   return (
     <>
       <div style={{ marginBottom: 16 }}>
-        <Link to="/students" style={{ fontSize: 13, color: "#60a5fa" }}>
+        <Link to="/students" style={{ fontSize: 13, color: "#530d84", fontWeight: 600 }}>
           ← Back to students
         </Link>
       </div>
@@ -230,7 +253,7 @@ function StudentFormPage() {
             fontSize: 24,
             fontWeight: 700,
             letterSpacing: -0.03,
-            color: "#f9fafb",
+            color: "#0f172a",
           }}
         >
           {isEdit ? "Edit student" : "Add student"}
@@ -238,7 +261,7 @@ function StudentFormPage() {
         <p
           style={{
             margin: "4px 0 0",
-            color: "#9ca3af",
+            color: "#475569",
             fontSize: 13,
           }}
         >
@@ -249,30 +272,18 @@ function StudentFormPage() {
       </header>
 
       {error && (
-        <div
-          style={{
-            padding: "10px 12px",
-            marginBottom: 16,
-            borderRadius: 12,
-            background: "rgba(248,113,113,0.14)",
-            color: "#fecaca",
-            border: "1px solid rgba(248,113,113,0.5)",
-            fontSize: 13,
-          }}
-        >
+        <div className="inline-alert" style={{ marginBottom: 16 }}>
           {error}
         </div>
       )}
 
-      {/* glass card wrapper */}
       <div
         style={{
-          borderRadius: 18,
-          border: "1px solid rgba(148,163,184,0.45)",
-          background:
-            "linear-gradient(145deg, rgba(15,23,42,0.98), rgba(15,23,42,0.9))",
-          boxShadow: "0 22px 55px rgba(15,23,42,0.9)",
-          padding: 18,
+          borderRadius: 10,
+          border: "1px solid #dbe3ef",
+          background: "#ffffff",
+          boxShadow: "0 2px 12px rgba(15, 23, 42, 0.06)",
+          padding: 20,
           maxWidth: 1040,
         }}
       >
@@ -284,7 +295,6 @@ function StudentFormPage() {
             gap: 16,
           }}
         >
-          {/* Basic identifiers */}
           <Field label="Admission No *" name="admissionNo">
             <input
               type="text"
@@ -315,6 +325,19 @@ function StudentFormPage() {
             />
           </Field>
 
+          <Field label="Admission type" name="admissionType">
+            <select
+              name="admissionType"
+              value={form.admissionType}
+              onChange={handleChange}
+              style={inputStyle}
+            >
+              <option value="New">New</option>
+              <option value="Re-Admission (RA)">Re-Admission (RA)</option>
+              <option value="Old">Old</option>
+            </select>
+          </Field>
+
           <Field label="Email" name="email">
             <input
               type="email"
@@ -325,30 +348,25 @@ function StudentFormPage() {
             />
           </Field>
 
-          {/* Class */}
           <Field label="Class *" name="className">
-            <input
-              type="text"
+            <select
+              id="className"
               name="className"
               value={form.className}
               onChange={handleChange}
               style={inputStyle}
-              placeholder="e.g. 6A"
-            />
-          </Field>
-
-          <Field label="Class ID (optional)" name="classId">
-            <input
-              type="text"
-              name="classId"
-              value={form.classId}
-              onChange={handleChange}
-              style={inputStyle}
-            />
+            >
+              <option value="">Select Class</option>
+              {classOptions.map((cls) => (
+                <option key={cls} value={cls}>
+                  {cls}
+                </option>
+              ))}
+            </select>
           </Field>
 
           <Field label="Section" name="section">
-            <input type="text" name="section" value={form.section} onChange={handleChange} style={inputStyle} />
+            <input type="text" name="section" value={form.section} onChange={handleChange} style={inputStyle} placeholder="e.g. A" />
           </Field>
 
           <Field label="Roll no." name="rollNo">
@@ -379,11 +397,11 @@ function StudentFormPage() {
                   height: 84,
                   borderRadius: 8,
                   overflow: "hidden",
-                  border: "1px solid rgba(148,163,184,0.5)",
-                  background: "rgba(15,23,42,0.85)",
+                  border: "1px solid #cbd5e1",
+                  background: "#f8fafc",
                   display: "grid",
                   placeItems: "center",
-                  color: "#9ca3af",
+                  color: "#64748b",
                   fontSize: 11,
                 }}
               >
@@ -440,21 +458,32 @@ function StudentFormPage() {
           <Field label="Status" name="status">
             <select name="status" value={form.status} onChange={handleChange} style={inputStyle}>
               <option value="active">Active</option>
+              <option value="disabled">Disabled</option>
               <option value="promoted">Promoted</option>
               <option value="transferred">Transferred</option>
               <option value="inactive">Inactive</option>
             </select>
           </Field>
 
-          {/* Family */}
+          {["disabled", "inactive"].includes(String(form.status).toLowerCase()) && (
+            <Field label="Disable reason" name="disableReason">
+              <input
+                type="text"
+                name="disableReason"
+                value={form.disableReason}
+                onChange={handleChange}
+                style={inputStyle}
+                placeholder="e.g. TC Issued / Left School"
+              />
+            </Field>
+          )}
+
           <Field label="Father name" name="fatherName">
-            <input
-              type="text"
-              name="fatherName"
-              value={form.fatherName}
-              onChange={handleChange}
-              style={inputStyle}
-            />
+            <input type="text" name="fatherName" value={form.fatherName} onChange={handleChange} style={inputStyle} />
+          </Field>
+
+          <Field label="Mother name" name="motherName">
+            <input type="text" name="motherName" value={form.motherName} onChange={handleChange} style={inputStyle} />
           </Field>
 
           <Field label="Guardian name" name="guardianName">
@@ -477,34 +506,12 @@ function StudentFormPage() {
             <input type="text" name="guardianOccupation" value={form.guardianOccupation} onChange={handleChange} style={inputStyle} />
           </Field>
 
-          <Field label="Mother name" name="motherName">
-            <input
-              type="text"
-              name="motherName"
-              value={form.motherName}
-              onChange={handleChange}
-              style={inputStyle}
-            />
-          </Field>
-
-          {/* Personal */}
           <Field label="Date of birth" name="dob">
-            <input
-              type="date"
-              name="dob"
-              value={form.dob}
-              onChange={handleChange}
-              style={inputStyle}
-            />
+            <input type="date" name="dob" value={form.dob} onChange={handleChange} style={inputStyle} />
           </Field>
 
           <Field label="Gender" name="gender">
-            <select
-              name="gender"
-              value={form.gender}
-              onChange={handleChange}
-              style={inputStyle}
-            >
+            <select name="gender" value={form.gender} onChange={handleChange} style={inputStyle}>
               <option value="">Select</option>
               <option value="Male">Male</option>
               <option value="Female">Female</option>
@@ -543,99 +550,42 @@ function StudentFormPage() {
             <input type="text" name="doctorName" value={form.doctorName} onChange={handleChange} style={inputStyle} />
           </Field>
 
-          {/* Contact / IDs */}
           <Field label="Mobile no" name="mobileNo">
-            <input
-              type="tel"
-              name="mobileNo"
-              value={form.mobileNo}
-              onChange={handleChange}
-              style={inputStyle}
-            />
+            <input type="tel" name="mobileNo" value={form.mobileNo} onChange={handleChange} style={inputStyle} />
           </Field>
 
           <Field label="Aadhar no" name="aadharNo">
-            <input
-              type="text"
-              name="aadharNo"
-              value={form.aadharNo}
-              onChange={handleChange}
-              style={inputStyle}
-            />
+            <input type="text" name="aadharNo" value={form.aadharNo} onChange={handleChange} style={inputStyle} />
           </Field>
 
           <Field label="Child ID" name="childId">
-            <input
-              type="text"
-              name="childId"
-              value={form.childId}
-              onChange={handleChange}
-              style={inputStyle}
-            />
+            <input type="text" name="childId" value={form.childId} onChange={handleChange} style={inputStyle} />
           </Field>
 
           <Field label="Family ID" name="familyId">
-            <input
-              type="text"
-              name="familyId"
-              value={form.familyId}
-              onChange={handleChange}
-              style={inputStyle}
-            />
+            <input type="text" name="familyId" value={form.familyId} onChange={handleChange} style={inputStyle} />
           </Field>
 
           <Field label="UDISE PEN no" name="udisePenNo">
-            <input
-              type="text"
-              name="udisePenNo"
-              value={form.udisePenNo}
-              onChange={handleChange}
-              style={inputStyle}
-            />
+            <input type="text" name="udisePenNo" value={form.udisePenNo} onChange={handleChange} style={inputStyle} />
           </Field>
 
           <Field label="APAAR ID" name="apaarId">
-            <input
-              type="text"
-              name="apaarId"
-              value={form.apaarId}
-              onChange={handleChange}
-              style={inputStyle}
-            />
+            <input type="text" name="apaarId" value={form.apaarId} onChange={handleChange} style={inputStyle} />
           </Field>
 
-          {/* Bank */}
           <Field label="Bank name" name="bankName">
-            <input
-              type="text"
-              name="bankName"
-              value={form.bankName}
-              onChange={handleChange}
-              style={inputStyle}
-            />
+            <input type="text" name="bankName" value={form.bankName} onChange={handleChange} style={inputStyle} />
           </Field>
 
           <Field label="Account no" name="accountNo">
-            <input
-              type="text"
-              name="accountNo"
-              value={form.accountNo}
-              onChange={handleChange}
-              style={inputStyle}
-            />
+            <input type="text" name="accountNo" value={form.accountNo} onChange={handleChange} style={inputStyle} />
           </Field>
 
           <Field label="IFSC code" name="ifscCode">
-            <input
-              type="text"
-              name="ifscCode"
-              value={form.ifscCode}
-              onChange={handleChange}
-              style={inputStyle}
-            />
+            <input type="text" name="ifscCode" value={form.ifscCode} onChange={handleChange} style={inputStyle} />
           </Field>
 
-          {/* Address */}
           <Field label="Address" name="address" fullWidth>
             <textarea
               name="address"
@@ -649,7 +599,6 @@ function StudentFormPage() {
             />
           </Field>
 
-          {/* Actions */}
           <div
             style={{
               gridColumn: "1 / -1",
@@ -662,21 +611,8 @@ function StudentFormPage() {
             <button
               type="submit"
               disabled={saving}
-              style={{
-                background: saving
-                  ? "rgba(96,165,250,0.8)"
-                  : "linear-gradient(135deg,#3b82f6,#6366f1)",
-                border: "none",
-                color: "white",
-                padding: "8px 18px",
-                borderRadius: 999,
-                cursor: "pointer",
-                fontSize: 13,
-                fontWeight: 600,
-                boxShadow: saving
-                  ? "0 0 0"
-                  : "0 14px 35px rgba(37,99,235,0.55)",
-              }}
+              className="fees-purple-btn"
+              style={{ minHeight: 40, padding: "8px 22px" }}
             >
               {saving
                 ? "Saving..."
@@ -705,7 +641,8 @@ function Field({ label, name, fullWidth, children }) {
       <span
         style={{
           marginBottom: 4,
-          color: "#9ca3af",
+          color: "#334155",
+          fontWeight: 600,
         }}
       >
         {label}
@@ -717,12 +654,12 @@ function Field({ label, name, fullWidth, children }) {
 
 const inputStyle = {
   padding: "8px 10px",
-  borderRadius: 10,
-  border: "1px solid rgba(148,163,184,0.6)",
-  fontSize: 13,
+  borderRadius: 6,
+  border: "1px solid #cbd5e1",
+  fontSize: 13.5,
   width: "100%",
-  background: "rgba(15,23,42,0.85)",
-  color: "#e5e7eb",
+  background: "#ffffff",
+  color: "#0f172a",
   outline: "none",
 };
 

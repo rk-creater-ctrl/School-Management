@@ -397,7 +397,7 @@ function AdminLayout() {
   const [menuSearch, setMenuSearch] = useState("");
   const [currentUser, setCurrentUser] = useState(getStoredUser);
   const [notifications, setNotifications] = useState([]);
-  const [openSectionIds, setOpenSectionIds] = useState(() => ["fees", "student"]);
+  const [openSectionIds, setOpenSectionIds] = useState([]);
   const mainFrameRef = useRef(null);
   const navigate = useNavigate();
   const location = useLocation();
@@ -475,7 +475,7 @@ function AdminLayout() {
 
   function isSectionExpanded(section) {
     if (menuSearch.trim()) return true;
-    return openSectionIds.includes(section.id) || activeSectionIds.has(section.id);
+    return openSectionIds.includes(section.id);
   }
 
   function toggleSection(section) {
@@ -505,7 +505,7 @@ function AdminLayout() {
   }
 
   return (
-    <div className="app-shell theme-dark">
+    <div className="app-shell theme-light">
       <button
         className="mobile-menu-button no-print"
         onClick={() => setSidebarOpen(true)}
@@ -524,11 +524,11 @@ function AdminLayout() {
 
       <aside className={`sidebar sidebar-purple ${sidebarOpen ? "open" : ""} ${collapsed ? "collapsed" : ""}`}>
         <div className="brand-row">
-          <div className="brand-mark">S</div>
+          <div className="brand-mark">E</div>
           {!collapsed && (
-            <div>
-              <strong>School ERP</strong>
-              <span>{currentUser.campus}</span>
+            <div className="brand-title-stack">
+              <strong>Edu-Nova Pro</strong>
+              <span>SAVVY MOTHER TODDLER SCHOOL</span>
             </div>
           )}
           <button

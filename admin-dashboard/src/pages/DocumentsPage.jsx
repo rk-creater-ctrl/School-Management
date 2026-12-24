@@ -3,6 +3,7 @@ import { BadgeCheck, FileText, IdCard, Printer, ScrollText, Trash2, Upload, User
 import { erpAPI, studentsAPI, uploadsAPI } from "../api";
 import MarksheetTemplate from "../components/MarksheetTemplate";
 import { getSchoolNameForClass, resolveMediaUrl } from "../utils/branding";
+import { mergeClassOptions } from "../utils/classes";
 import { calculateMarksheetTotals, normalizeSubjectRow } from "../utils/marksheet";
 
 const createDefaultMarksheetSubject = () => ({
@@ -239,7 +240,23 @@ function DocumentsPage() {
             <Field label="Mobile number" value={student.mobile} onChange={(value) => updateStudent("mobile", value)} maxLength={10} />
             <Field label="DOB" type="date" value={student.dob} onChange={(value) => updateStudent("dob", value)} />
             <Field label="10 digit student code" value={student.studentCode} onChange={(value) => updateStudent("studentCode", value)} maxLength={10} />
-            <Field label="Class" value={student.className} onChange={(value) => updateStudent("className", value)} />
+            <label className="field">
+              <span>Class</span>
+              <select
+                value={student.className}
+                onChange={(event) => updateStudent("className", event.target.value)}
+              >
+                <option value="">Select Class</option>
+                {mergeClassOptions(
+                  student.className ? [student.className] : [],
+                  savedStudents
+                ).map((cls) => (
+                  <option key={cls} value={cls}>
+                    {cls}
+                  </option>
+                ))}
+              </select>
+            </label>
             <Field label="Roll no." value={student.rollNo} onChange={(value) => updateStudent("rollNo", value)} />
           </div>
 

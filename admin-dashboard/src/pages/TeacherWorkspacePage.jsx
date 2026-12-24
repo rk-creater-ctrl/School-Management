@@ -20,6 +20,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { studentsAPI, teacherAPI } from "../api";
+import { STANDARD_CLASS_OPTIONS } from "../utils/classes";
 
 const days = ["Daily", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const reviewLabels = {
@@ -797,7 +798,17 @@ function CopyRecordsPage({ pairs, profile, classOptions, setStatus }) {
             </label>
             <label className="field">
               <span>Class</span>
-              <input value={naStudent.className} onChange={(event) => updateNaStudent("className", event.target.value)} placeholder="Class" />
+              <select
+                value={naStudent.className}
+                onChange={(event) => updateNaStudent("className", event.target.value)}
+              >
+                <option value="">Select Class</option>
+                {STANDARD_CLASS_OPTIONS.map((cls) => (
+                  <option key={cls} value={cls}>
+                    {cls}
+                  </option>
+                ))}
+              </select>
             </label>
             <label className="field">
               <span>Roll no.</span>

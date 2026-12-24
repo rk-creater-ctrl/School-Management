@@ -1,6 +1,7 @@
 import { createElement, useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
+  Ban,
   Banknote,
   Bus,
   CalendarCheck,
@@ -9,6 +10,7 @@ import {
   GraduationCap,
   IdCard,
   Phone,
+  RotateCcw,
   ShieldCheck,
   UserRound,
 } from "lucide-react";
@@ -18,6 +20,7 @@ import { canUseRole, getStoredUser } from "../permissions";
 import { getAcademicYearStart, getCurrentAcademicYear } from "../utils/academicYear";
 import { resolveMediaUrl } from "../utils/branding";
 import { formatCurrency } from "../utils/feeReports";
+import { requireRolePassword } from "../utils/superadminGuard";
 
 const tabs = [
   { id: "overview", label: "Overview" },
@@ -68,6 +71,32 @@ function StudentProfilePage() {
     [academicYear, fees]
   );
   const activeTransportFee = transportFees.find((fee) => fee.academicYear === academicYear) || null;
+
+  async function toggleDisableStudent() {
+    if (!student) return;
+    const isDisabled = ["disabled", "inactive"].includes(
+      String(student.status || "").toLowerCase()
+    );
+    const nextStatus = isDisabled ? "active" : "disabled";
+    const ok = await requireRolePassword(
+      isDisabled ? "re-activate this student" : "disable this student",
+      ["superadmin", "admin"]
+    );
+    if (!ok) return;
+
+    let disableReason = "";
+    if (!isDisabled) {
+      const reason = window.prompt(
+        `Enter disable reason for ${student.name} (optional):`,
+        "TC Issued / Left School"
+      );
+      if (reason === null) return;
+      disableReason = reason.trim();
+    }
+
+    await studentsAPI.update(student._id, { status: nextStatus, disableReason });
+    setStudent((prev) => ({ ...prev, status: nextStatus, disableReason }));
+  }
   const feeTotals = useMemo(
     () =>
       fees.reduce(
@@ -107,6 +136,23 @@ function StudentProfilePage() {
         <div className="student-profile-actions">
           <AcademicYearSelect className="transport-year-field" value={academicYear} onChange={setAcademicYear} />
           {canUseRole(["students.edit", "students.manage"], user) && <Link className="secondary-button" to={`/students/${student._id}/edit`}>Edit Student</Link>}
+          {canUseRole(["students.edit", "students.manage"], user) && (
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={toggleDisableStudent}
+            >
+              {["disabled", "inactive"].includes(String(student.status || "").toLowerCase()) ? (
+                <>
+                  <RotateCcw size={14} /> Re-Activate
+                </>
+              ) : (
+                <>
+                  <Ban size={14} /> Disable Student
+                </>
+              )}
+            </button>
+          )}
           <Link className="secondary-button" to={`/attendance/${student._id}`}>Attendance</Link>
           {canUseRole(["fees.view"], user) && <Link className="primary-button" to={`/fees/${student._id}/${academicYear}`}>Open Fees</Link>}
         </div>

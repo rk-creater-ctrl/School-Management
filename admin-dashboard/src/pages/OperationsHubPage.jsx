@@ -4,6 +4,7 @@ import { Check, FileDown, MessageCircle, Plus, Printer, Trash2, X } from "lucide
 import { erpAPI, staffDirectoryAPI, studentsAPI } from "../api";
 import { canUseRole, getStoredUser } from "../permissions";
 import { getSchoolNameForClass, getSchoolLogoForClass, resolveMediaUrl } from "../utils/branding";
+import { mergeClassOptions } from "../utils/classes";
 import { formatCurrency } from "../utils/feeReports";
 
 const erpModuleSections = {
@@ -214,11 +215,10 @@ function OperationsHubPage({ mode = "erp" }) {
     }
   }
 
-  const classOptions = useMemo(() => {
-    return [...new Set(students.map((s) => s.className).filter(Boolean))].sort((a, b) =>
-      String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" })
-    );
-  }, [students]);
+  const classOptions = useMemo(
+    () => mergeClassOptions([], students),
+    [students]
+  );
 
   const classStrengthRows = useMemo(() => {
     const map = new Map();
@@ -513,20 +513,34 @@ function OperationsHubPage({ mode = "erp" }) {
 
             <label className="fees-light-field">
               <span>{activeConfig.groupLabel}</span>
-              <input
-                type="text"
-                value={entryForm.groupName}
-                onChange={(e) =>
-                  setEntryForm((prev) => ({ ...prev, groupName: e.target.value }))
-                }
-                placeholder={
-                  section === "expenses"
-                    ? "Stationery / Fuel / Maintenance"
-                    : section === "timetable"
-                    ? "e.g. 5th A"
-                    : "Optional group"
-                }
-              />
+              {section === "timetable" ? (
+                <select
+                  value={entryForm.groupName}
+                  onChange={(e) =>
+                    setEntryForm((prev) => ({ ...prev, groupName: e.target.value }))
+                  }
+                >
+                  <option value="">Select Class</option>
+                  {classOptions.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  value={entryForm.groupName}
+                  onChange={(e) =>
+                    setEntryForm((prev) => ({ ...prev, groupName: e.target.value }))
+                  }
+                  placeholder={
+                    section === "expenses"
+                      ? "Stationery / Fuel / Maintenance"
+                      : "Optional group"
+                  }
+                />
+              )}
             </label>
 
             <label className="fees-light-field">

@@ -60,7 +60,7 @@ function ClassesPage() {
               fontSize: 24,
               fontWeight: 700,
               letterSpacing: -0.03,
-              color: "#f9fafb",
+              color: "#0f172a",
             }}
           >
             Classes
@@ -68,7 +68,7 @@ function ClassesPage() {
           <p
             style={{
               margin: "4px 0 0",
-              color: "#9ca3af",
+              color: "#475569",
               fontSize: 13,
             }}
           >
@@ -116,11 +116,11 @@ function ClassesPage() {
                 width: "100%",
                 padding: "8px 32px 8px 12px",
                 borderRadius: 999,
-                border: "1px solid rgba(148,163,184,0.6)",
+                border: "1px solid #cbd5e1",
                 fontSize: 13,
                 outline: "none",
-                background: "rgba(15,23,42,0.85)",
-                color: "#e5e7eb",
+                background: "#ffffff",
+                color: "#0f172a",
               }}
             />
             <span
@@ -156,13 +156,12 @@ function ClassesPage() {
           <div
             className="responsive-table"
             style={{
-              borderRadius: 16,
-              border: "1px solid rgba(148,163,184,0.45)",
+              borderRadius: 8,
+              border: "1px solid #dbe3ef",
               overflowX: "auto",
               WebkitOverflowScrolling: "touch",
-              background:
-                "linear-gradient(145deg, rgba(15,23,42,0.98), rgba(15,23,42,0.92))",
-              boxShadow: "0 18px 45px rgba(15,23,42,0.9)",
+              background: "#ffffff",
+              boxShadow: "0 2px 10px rgba(15,23,42,0.05)",
             }}
           >
             <table
@@ -174,8 +173,7 @@ function ClassesPage() {
             >
               <thead
                 style={{
-                  background:
-                    "linear-gradient(90deg, rgba(30,64,175,0.24), rgba(15,23,42,0.9))",
+                  background: "#530d84",
                 }}
               >
                 <tr>
@@ -202,10 +200,7 @@ function ClassesPage() {
                     <tr
                       key={name}
                       style={{
-                        background:
-                          index % 2 === 0
-                            ? "rgba(15,23,42,0.95)"
-                            : "rgba(15,23,42,0.9)",
+                        background: index % 2 === 0 ? "#ffffff" : "#f8fafc",
                       }}
                     >
                       <Td>{name}</Td>
@@ -249,9 +244,9 @@ function Th({ children }) {
       style={{
         textAlign: "left",
         padding: "10px 12px",
-        borderBottom: "1px solid rgba(148,163,184,0.5)",
+        borderBottom: "1px solid #6b21a8",
         fontWeight: 600,
-        color: "#e5e7eb",
+        color: "#ffffff",
         whiteSpace: "nowrap",
         fontSize: 12,
       }}
@@ -266,8 +261,8 @@ function Td({ children, ...rest }) {
     <td
       style={{
         padding: "8px 12px",
-        borderBottom: "1px solid rgba(31,41,55,0.9)",
-        color: "#d1d5db",
+        borderBottom: "1px solid #e2e8f0",
+        color: "#0f172a",
         verticalAlign: "top",
       }}
       {...rest}

@@ -157,10 +157,10 @@ function addTeacherCountToModules(moduleCounts, teacherCount) {
 exports.analytics = async (req, res) => {
   try {
     const familyRole = isFamilyRole(req.user);
-    const [allStudents, teachers, allFees, allAttendance, activities, notifications, moduleCounts] = await Promise.all([
+    const [allStudents, teachers, allFees, allAttendance, activities, notifications, moduleCounts, expenseRecords, websiteLeadRecords] = await Promise.all([
       Student.find(scopedQuery(req.user)).lean(),
       User.countDocuments(scopedQuery(req.user, { role: 'teacher' })),
-      Fee.find(scopedQuery(req.user)).select('student admissionNo totalFee paidAmount dueAmount createdAt').lean(),
+      Fee.find(scopedQuery(req.user)).lean(),
       Attendance.find(scopedQuery(req.user)).select('student studentId admissionNo date status').lean(),
       ActivityLog.find(scopedQuery(req.user)).sort({ createdAt: -1 }).limit(10).lean(),
       Notification.find(scopedQuery(req.user)).sort({ createdAt: -1 }).limit(10).lean(),
@@ -168,6 +168,8 @@ exports.analytics = async (req, res) => {
         { $match: scopedQuery(req.user) },
         { $group: { _id: '$module', count: { $sum: 1 }, pending: { $sum: { $cond: [{ $regexMatch: { input: '$status', regex: /pending/i } }, 1, 0] } } } },
       ]),
+      ModuleRecord.find({ module: 'expenses' }).lean(),
+      ModuleRecord.find({ module: 'admissions' }).lean(),
     ]);
     const visibleStudents = filterStudentsForUser(allStudents, req.user);
     const visibleStudentIds = new Set(visibleStudents.map((student) => String(student._id || student.id)));
@@ -178,6 +180,68 @@ exports.analytics = async (req, res) => {
     const safeNotifications = familyRole ? [] : notifications;
     const safeModuleCounts = familyRole ? [] : moduleCounts;
     const teacherCount = familyRole ? 0 : teachers;
+
+    const now = new Date();
+    const todayKey = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    const monthPrefix = todayKey.slice(0, 7);
+
+    let todayCollection = 0;
+    let todayReceiptsCount = 0;
+    let currentMonthCollection = 0;
+    const todayReceiptSet = new Set();
+
+    const extractPayments = (entry) => {
+      const payments = Array.isArray(entry?.payments) ? entry.payments : [];
+      if (payments.length > 0) {
+        for (const pay of payments) {
+          const amt = Number(pay.amount || 0);
+          if (!amt || !pay.paidDate) continue;
+          const d = new Date(pay.paidDate);
+          if (Number.isNaN(d.getTime())) continue;
+          const localKey = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+          if (localKey === todayKey) {
+            todayCollection += amt;
+            if (pay.receiptNo) todayReceiptSet.add(pay.receiptNo);
+            else todayReceiptsCount += 1;
+          }
+          if (localKey.startsWith(monthPrefix)) {
+            currentMonthCollection += amt;
+          }
+        }
+      } else if (entry?.status === 'Paid' && entry?.paidDate) {
+        const amt = Number(entry.amountPaid || entry.amount || 0);
+        const d = new Date(entry.paidDate);
+        if (!Number.isNaN(d.getTime()) && amt > 0) {
+          const localKey = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+          if (localKey === todayKey) {
+            todayCollection += amt;
+            todayReceiptsCount += 1;
+          }
+          if (localKey.startsWith(monthPrefix)) {
+            currentMonthCollection += amt;
+          }
+        }
+      }
+    };
+
+    for (const fee of fees) {
+      for (const item of fee.items || []) {
+        if (item.mode === 'MONTHLY') {
+          for (const m of item.months || []) extractPayments(m);
+        } else {
+          extractPayments(item);
+        }
+      }
+    }
+
+    const totalExpenses = (familyRole ? [] : expenseRecords)
+      .filter((rec) => !rec.payload?.entryType || rec.payload?.entryType === 'expense')
+      .reduce((sum, rec) => sum + Number(rec.payload?.amount || 0), 0);
+
+    const activeStudentsCount = visibleStudents.filter(
+      (s) => !['disabled', 'inactive'].includes(String(s.status || '').toLowerCase())
+    ).length;
+    const disabledStudentsCount = Math.max(0, visibleStudents.length - activeStudentsCount);
 
     const feeTotals = fees.reduce(
       (totals, fee) => ({
@@ -207,10 +271,17 @@ exports.analytics = async (req, res) => {
     res.json({
       totals: {
         students: visibleStudents.length,
+        activeStudents: activeStudentsCount,
+        disabledStudents: disabledStudentsCount,
         teachers: teacherCount,
         feePlans: fees.length,
         attendanceRecords: attendance.length,
-        classes: 0,
+        classes: new Set(visibleStudents.map((s) => s.className).filter(Boolean)).size,
+        todayCollection,
+        todayReceiptsCount: todayReceiptSet.size + todayReceiptsCount,
+        currentMonthCollection,
+        totalExpenses,
+        admissionsCount: familyRole ? 0 : websiteLeadRecords.length,
         ...feeTotals,
       },
       charts: {

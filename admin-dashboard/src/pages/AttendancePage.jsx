@@ -5,6 +5,7 @@ import { studentsAPI, attendanceAPI } from "../api";
 import { Link, useSearchParams } from "react-router-dom";
 import { getAcademicYearOptions, getCurrentAcademicYearStart } from "../utils/academicYear";
 import { canUseRole, getStoredUser } from "../permissions";
+import { mergeClassOptions } from "../utils/classes";
 
 function AttendancePage() {
   const [searchParams] = useSearchParams();
@@ -13,9 +14,7 @@ function AttendancePage() {
   const [classes, setClasses] = useState([]);
   const [selectedClass, setSelectedClass] = useState(queryClass);
 
-  // academic year starting from April
   const [academicYear, setAcademicYear] = useState(getCurrentAcademicYearStart);
-
   const [percentages, setPercentages] = useState({});
   const [loading, setLoading] = useState(true);
   const [loadingPercent, setLoadingPercent] = useState(false);
@@ -34,7 +33,6 @@ function AttendancePage() {
     if (students.length) {
       loadPercentages();
     }
-
   }, [students, academicYear]);
 
   async function loadBaseData() {
@@ -45,19 +43,17 @@ function AttendancePage() {
         studentsAPI.getAll(),
         studentsAPI.getClasses(),
       ]);
-      setStudents(studentsRes.data || []);
-      const list = classesRes.data || [];
+      const nextStudents = studentsRes.data || [];
+      setStudents(nextStudents);
+      const list = mergeClassOptions(classesRes.data || [], nextStudents);
       setClasses(list);
       if (queryClass && list.includes(queryClass)) {
         setSelectedClass(queryClass);
-      } else if (list.length && !selectedClass) {
-        setSelectedClass(list[0]);
       }
     } catch (err) {
       console.error(err);
       setError(
-        err.response?.data?.error ||
-          "Failed to load attendance records."
+        err.response?.data?.error || "Failed to load attendance records."
       );
     } finally {
       setLoading(false);
@@ -97,7 +93,9 @@ function AttendancePage() {
       return;
     }
 
-    const matched = students.find((student) => String(student.studentCode || student.admissionNo || "") === code);
+    const matched = students.find(
+      (student) => String(student.studentCode || student.admissionNo || "") === code
+    );
     if (!matched) {
       setDeviceMessage("No matching student found for this code.");
       return;
@@ -118,7 +116,6 @@ function AttendancePage() {
 
   return (
     <>
-      {/* Header */}
       <header style={{ marginBottom: 16 }}>
         <h1
           style={{
@@ -126,7 +123,7 @@ function AttendancePage() {
             fontSize: 24,
             fontWeight: 700,
             letterSpacing: -0.03,
-            color: "#f9fafb",
+            color: "#0f172a",
           }}
         >
           Attendance
@@ -134,27 +131,16 @@ function AttendancePage() {
         <p
           style={{
             margin: "4px 0 0",
-            color: "#9ca3af",
+            color: "#475569",
             fontSize: 13,
           }}
         >
-          Connect face detection attendance by sending a 10 digit student code.
+          Connect face detection attendance by sending a 10 digit student code or mark register by class.
         </p>
       </header>
 
-      {/* Error */}
       {error && (
-        <div
-          style={{
-            padding: "10px 12px",
-            marginBottom: 16,
-            borderRadius: 12,
-            background: "rgba(248,113,113,0.14)",
-            color: "#fecaca",
-            border: "1px solid rgba(248,113,113,0.5)",
-            fontSize: 13,
-          }}
-        >
+        <div className="inline-alert" style={{ marginBottom: 16 }}>
           {error}
         </div>
       )}
@@ -170,19 +156,35 @@ function AttendancePage() {
           <form className="form-grid" onSubmit={markFromFaceDevice}>
             <label className="field">
               <span>10 digit student code</span>
-              <input value={deviceCode} onChange={(event) => setDeviceCode(event.target.value.replace(/\D/g, "").slice(0, 10))} placeholder="1023456789" inputMode="numeric" />
+              <input
+                value={deviceCode}
+                onChange={(event) =>
+                  setDeviceCode(event.target.value.replace(/\D/g, "").slice(0, 10))
+                }
+                placeholder="1023456789"
+                inputMode="numeric"
+              />
             </label>
             <label className="field">
               <span>Date</span>
-              <input type="date" value={markDate} onChange={(event) => setMarkDate(event.target.value)} />
+              <input
+                type="date"
+                value={markDate}
+                onChange={(event) => setMarkDate(event.target.value)}
+              />
             </label>
-            <button className="primary-button" type="submit">Mark Present</button>
+            <button className="primary-button" type="submit">
+              Mark Present
+            </button>
           </form>
-          {deviceMessage && <p className="inline-success" style={{ marginTop: 12 }}>{deviceMessage}</p>}
+          {deviceMessage && (
+            <p className="inline-success" style={{ marginTop: 12 }}>
+              {deviceMessage}
+            </p>
+          )}
         </section>
       )}
 
-      {/* Filters */}
       <section
         style={{
           marginBottom: 16,
@@ -192,7 +194,6 @@ function AttendancePage() {
           alignItems: "center",
         }}
       >
-        {/* Class filter */}
         <label
           style={{
             display: "flex",
@@ -200,12 +201,7 @@ function AttendancePage() {
             fontSize: 12.5,
           }}
         >
-          <span
-            style={{
-              marginBottom: 4,
-              color: "#9ca3af",
-            }}
-          >
+          <span style={{ marginBottom: 4, color: "#334155", fontWeight: 600 }}>
             Class
           </span>
           <select
@@ -213,16 +209,16 @@ function AttendancePage() {
             onChange={(e) => setSelectedClass(e.target.value)}
             style={{
               padding: "8px 10px",
-              borderRadius: 10,
-              border: "1px solid rgba(148,163,184,0.6)",
+              borderRadius: 6,
+              border: "1px solid #cbd5e1",
               fontSize: 13,
-              background: "rgba(15,23,42,0.9)",
-              color: "#e5e7eb",
-              minWidth: 140,
+              background: "#ffffff",
+              color: "#0f172a",
+              minWidth: 150,
               outline: "none",
             }}
           >
-            <option value="">All</option>
+            <option value="">All Classes</option>
             {classes.map((c) => (
               <option key={c} value={c}>
                 {c}
@@ -231,7 +227,6 @@ function AttendancePage() {
           </select>
         </label>
 
-        {/* Academic year selection */}
         <label
           style={{
             display: "flex",
@@ -239,12 +234,7 @@ function AttendancePage() {
             fontSize: 12.5,
           }}
         >
-          <span
-            style={{
-              marginBottom: 4,
-              color: "#9ca3af",
-            }}
-          >
+          <span style={{ marginBottom: 4, color: "#334155", fontWeight: 600 }}>
             Academic year (Apr-Mar)
           </span>
           <select
@@ -252,75 +242,48 @@ function AttendancePage() {
             onChange={(e) => setAcademicYear(Number(e.target.value))}
             style={{
               padding: "8px 10px",
-              borderRadius: 10,
-              border: "1px solid rgba(148,163,184,0.6)",
+              borderRadius: 6,
+              border: "1px solid #cbd5e1",
               fontSize: 13,
-              background: "rgba(15,23,42,0.9)",
-              color: "#e5e7eb",
+              background: "#ffffff",
+              color: "#0f172a",
               outline: "none",
             }}
           >
-            {getAcademicYearOptions(academicYear).map((option) => {
-              return (
-                <option key={option.startYear} value={option.startYear}>
-                  {option.label}
-                </option>
-              );
-            })}
+            {getAcademicYearOptions(academicYear).map((option) => (
+              <option key={option.startYear} value={option.startYear}>
+                {option.label}
+              </option>
+            ))}
           </select>
         </label>
 
         {loadingPercent && (
-          <span
-            style={{
-              fontSize: 12,
-              color: "#9ca3af",
-              marginTop: 22,
-            }}
-          >
+          <span style={{ fontSize: 12, color: "#475569", marginTop: 22 }}>
             Updating percentages...
           </span>
         )}
       </section>
 
-      {/* Table */}
       <section>
         {loading ? (
-          <div
-            style={{
-              padding: 24,
-              textAlign: "center",
-              color: "#9ca3af",
-              fontSize: 13,
-            }}
-          >
+          <div style={{ padding: 24, textAlign: "center", color: "#475569", fontSize: 13 }}>
             Loading attendance...
           </div>
         ) : (
           <div
+            className="responsive-table"
             style={{
-              borderRadius: 16,
-              border: "1px solid rgba(148,163,184,0.45)",
+              borderRadius: 8,
+              border: "1px solid #dbe3ef",
               overflowX: "auto",
               WebkitOverflowScrolling: "touch",
-              background:
-                "linear-gradient(145deg, rgba(15,23,42,0.98), rgba(15,23,42,0.92))",
-              boxShadow: "0 18px 45px rgba(15,23,42,0.9)",
+              background: "#ffffff",
+              boxShadow: "0 2px 10px rgba(15,23,42,0.05)",
             }}
           >
-            <table
-              style={{
-                width: "100%",
-                borderCollapse: "collapse",
-                fontSize: 12.5,
-              }}
-            >
-              <thead
-                style={{
-                  background:
-                    "linear-gradient(90deg, rgba(30,64,175,0.24), rgba(15,23,42,0.9))",
-                }}
-              >
+            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12.5 }}>
+              <thead style={{ background: "#530d84" }}>
                 <tr>
                   <Th>Admission No</Th>
                   <Th>Student</Th>
@@ -332,14 +295,7 @@ function AttendancePage() {
               <tbody>
                 {filteredStudents.length === 0 ? (
                   <tr>
-                    <Td
-                      colSpan={5}
-                      style={{
-                        textAlign: "center",
-                        padding: 24,
-                        color: "#9ca3af",
-                      }}
-                    >
+                    <Td colSpan={5} style={{ textAlign: "center", padding: 24, color: "#64748b" }}>
                       No students found.
                     </Td>
                   </tr>
@@ -347,47 +303,25 @@ function AttendancePage() {
                   filteredStudents.map((s, index) => {
                     const percent = percentages[s._id] ?? 0;
                     const percentColor =
-                      percent >= 75
-                        ? "#4ade80"
-                        : percent >= 50
-                        ? "#fbbf24"
-                        : "#f97373";
+                      percent >= 75 ? "#15803d" : percent >= 50 ? "#b45309" : "#b91c1c";
 
                     return (
                       <tr
                         key={s._id}
                         style={{
-                          background:
-                            index % 2 === 0
-                              ? "rgba(15,23,42,0.95)"
-                              : "rgba(15,23,42,0.9)",
+                          background: index % 2 === 0 ? "#ffffff" : "#f8fafc",
                         }}
                       >
                         <Td>{s.admissionNo}</Td>
                         <Td>{s.name}</Td>
                         <Td>{s.className}</Td>
-                        <Td
-                          style={{
-                            fontWeight: 600,
-                            color: percentColor,
-                          }}
-                        >
+                        <Td style={{ fontWeight: 700, color: percentColor }}>
                           {percent.toFixed(1)}%
                         </Td>
                         <Td>
                           <Link
                             to={`/attendance/${s._id}`}
-                            style={{
-                              textDecoration: "none",
-                              background:
-                                "linear-gradient(135deg, #3b82f6, #6366f1)",
-                              color: "white",
-                              padding: "4px 10px",
-                              borderRadius: 999,
-                              fontSize: 11,
-                              boxShadow:
-                                "0 10px 25px rgba(37,99,235,0.5)",
-                            }}
+                            className="fees-collect-pill"
                           >
                             {canManageAttendance ? "Mark / View" : "View"}
                           </Link>
@@ -411,9 +345,9 @@ function Th({ children }) {
       style={{
         textAlign: "left",
         padding: "10px 12px",
-        borderBottom: "1px solid rgba(148,163,184,0.5)",
+        borderBottom: "1px solid #6b21a8",
         fontWeight: 600,
-        color: "#e5e7eb",
+        color: "#ffffff",
         whiteSpace: "nowrap",
         fontSize: 12,
       }}
@@ -428,8 +362,8 @@ function Td({ children, ...rest }) {
     <td
       style={{
         padding: "8px 12px",
-        borderBottom: "1px solid rgba(31,41,55,0.9)",
-        color: "#d1d5db",
+        borderBottom: "1px solid #e2e8f0",
+        color: "#0f172a",
         verticalAlign: "top",
       }}
       {...rest}

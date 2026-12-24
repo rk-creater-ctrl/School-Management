@@ -6851,3 +6851,294 @@ td { color: var(--text); }
     grid-template-columns: 1fr;
   }
 }
+
+
+/* =========================================================
+   Unified Soft-Eye Light Professional Theme Overrides
+   ========================================================= */
+
+.theme-light {
+  color-scheme: light;
+  --bg: #f3f5fa;
+  --panel: #ffffff;
+  --panel-strong: #ffffff;
+  --text: #0f172a;
+  --muted: #475569;
+  --line: #dbe3ef;
+  --brand: #530d84;
+  --brand-2: #6d28d9;
+}
+
+.theme-light.app-shell {
+  background: #f3f5fa;
+  color: #0f172a;
+}
+
+.theme-light .main-frame {
+  background: #f3f5fa;
+  scrollbar-color: rgba(83, 13, 132, 0.38) #e2e8f0;
+}
+
+.theme-light .main-frame::-webkit-scrollbar-track {
+  background: #e2e8f0;
+  border-left: 1px solid #cbd5e1;
+}
+
+.theme-light .main-frame::-webkit-scrollbar-thumb {
+  background: rgba(83, 13, 132, 0.45);
+  border: 2px solid #e2e8f0;
+}
+
+.theme-light .main-frame::-webkit-scrollbar-thumb:hover {
+  background: rgba(83, 13, 132, 0.72);
+}
+
+.theme-light .topbar {
+  background: #ffffff;
+  border-bottom: 1px solid #dbe3ef;
+  color: #0f172a;
+}
+
+.theme-light .topbar h1 {
+  color: #0f172a;
+}
+
+.theme-light .eyebrow {
+  color: #6d28d9;
+}
+
+.theme-light .metric-card,
+.theme-light .chart-card,
+.theme-light .module-board,
+.theme-light .activity-panel,
+.theme-light .dashboard-command,
+.theme-light .module-hero,
+.theme-light .hero-panel {
+  background: #ffffff;
+  border: 1px solid #dbe3ef;
+  color: #0f172a;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+  backdrop-filter: none;
+}
+
+.theme-light .module-hero,
+.theme-light .hero-panel {
+  background: linear-gradient(135deg, #ffffff 0%, #f5f3ff 100%);
+}
+
+.theme-light .command-button,
+.theme-light .operation-card,
+.theme-light .due-option,
+.theme-light .insight-card,
+.theme-light .signal-row,
+.theme-light .module-tile {
+  background: #f8fafc;
+  border: 1px solid #dbe3ef;
+  color: #0f172a;
+}
+
+.theme-light .command-button:hover,
+.theme-light .operation-card:hover,
+.theme-light .due-option:hover {
+  background: #f3e8ff;
+  border-color: #c084fc;
+}
+
+.theme-light .secondary-button,
+.theme-light .ghost-button,
+.theme-light .icon-button,
+.theme-light .user-chip {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #1e293b;
+}
+
+.theme-light .secondary-button:hover,
+.theme-light .ghost-button:hover,
+.theme-light .icon-button:hover,
+.theme-light .user-chip:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+}
+
+.theme-light .primary-button {
+  background: linear-gradient(135deg, #5b1691, #4a0e78);
+  color: #ffffff;
+}
+
+.theme-light .primary-button:hover {
+  background: linear-gradient(135deg, #6d28d9, #5b1691);
+}
+
+.theme-light .danger-button {
+  color: #b91c1c;
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+.theme-light .field span,
+.theme-light .metric-card span,
+.theme-light .activity-item p,
+.theme-light .empty-state {
+  color: #475569;
+}
+
+.theme-light .metric-card strong,
+.theme-light .command-title h2,
+.theme-light .section-heading h3,
+.theme-light .module-hero h2 {
+  color: #0f172a;
+}
+
+.theme-light .field input,
+.theme-light .field select,
+.theme-light .field textarea,
+.theme-light .search-box,
+.theme-light .search-box input {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #0f172a;
+}
+
+.theme-light .field input::placeholder,
+.theme-light .search-box input::placeholder {
+  color: #94a3b8;
+}
+
+.theme-light .inline-alert {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+.theme-light .inline-success {
+  background: #f0fdf4;
+  color: #15803d;
+  border: 1px solid #bbf7d0;
+}
+
+.theme-light .erp-tool-tab {
+  background: #ffffff;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+}
+
+.theme-light .erp-tool-tab.active {
+  background: #530d84;
+  color: #ffffff;
+  border-color: #530d84;
+}
+
+.theme-light .fees-year-picker span {
+  color: #334155;
+}
+
+.theme-light .fees-year-picker select {
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+}
+
+.theme-light .fees-page-top h1,
+.theme-light .fees-page-top h2,
+.theme-light .erp-tools-shell h2 {
+  color: #0f172a !important;
+}
+
+.theme-light .fees-page-top p {
+  color: #475569 !important;
+}
+
+.theme-light .collect-fee-back {
+  color: #530d84;
+}
+
+.theme-light table {
+  color: #1e293b;
+}
+
+.theme-light .responsive-table th,
+.theme-light .responsive-table td {
+  border-color: #e2e8f0;
+  color: #1e293b;
+}
+
+.theme-light .responsive-table thead th {
+  color: #ffffff;
+  background: #530d84;
+}
+
+.theme-light .staff-directory-table,
+.theme-light .transport-vehicle-card,
+.theme-light .transport-detail-card,
+.theme-light .module-board table {
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.theme-light .modal-card {
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+}
+
+.sidebar.sidebar-purple .brand-title-stack strong {
+  color: #ffffff;
+  font-size: 16px;
+  letter-spacing: 0.01em;
+}
+
+.sidebar.sidebar-purple .brand-title-stack span {
+  color: #fde047;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.25;
+}
+
+.sidebar.sidebar-purple .collapse-button {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
+/* Dashboard Total Report & Collection Metrics */
+.dashboard-kpi-grid {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.dashboard-report-card {
+  grid-column: 1 / -1;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+}
+
+.dashboard-today-card {
+  grid-column: span 4;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+}
+
+@media (max-width: 1100px) {
+  .dashboard-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 780px) {
+  .dashboard-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+  .dashboard-today-card {
+    grid-column: 1 / -1;
+  }
+}
