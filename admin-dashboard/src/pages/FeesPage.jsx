@@ -319,59 +319,100 @@ function FeesPage() {
           {loading ? (
             <div className="fees-results-empty">Loading students...</div>
           ) : (
-            <div className="responsive-table fees-results-table-wrap">
-              <table className="fees-purple-table">
-                <thead>
-                  <tr>
-                    <th>Action</th>
-                    <SortableTh label="Student Name" sortKey="name" sortState={sortState} onSort={toggleSort} />
-                    <SortableTh label="Adm Type" sortKey="admType" sortState={sortState} onSort={toggleSort} />
-                    <SortableTh label="Class" sortKey="className" sortState={sortState} onSort={toggleSort} />
-                    <SortableTh label="Section" sortKey="section" sortState={sortState} onSort={toggleSort} />
-                    <SortableTh label="Admission No" sortKey="admissionNo" sortState={sortState} onSort={toggleSort} />
-                    <SortableTh label="Father's Name" sortKey="fatherName" sortState={sortState} onSort={toggleSort} />
-                    <SortableTh label="Mobile No" sortKey="mobileNo" sortState={sortState} onSort={toggleSort} />
-                  </tr>
-                </thead>
-                <tbody>
-                  {matchedStudents.length === 0 ? (
+            <>
+              <div className="responsive-table fees-results-table-wrap fees-desktop-table">
+                <table className="fees-purple-table">
+                  <thead>
                     <tr>
-                      <td colSpan={8} className="fees-results-empty-cell">
-                        No students matched this filter.
-                      </td>
+                      <th>Action</th>
+                      <SortableTh label="Student Name" sortKey="name" sortState={sortState} onSort={toggleSort} />
+                      <SortableTh label="Adm Type" sortKey="admType" sortState={sortState} onSort={toggleSort} />
+                      <SortableTh label="Class" sortKey="className" sortState={sortState} onSort={toggleSort} />
+                      <SortableTh label="Section" sortKey="section" sortState={sortState} onSort={toggleSort} />
+                      <SortableTh label="Admission No" sortKey="admissionNo" sortState={sortState} onSort={toggleSort} />
+                      <SortableTh label="Father's Name" sortKey="fatherName" sortState={sortState} onSort={toggleSort} />
+                      <SortableTh label="Mobile No" sortKey="mobileNo" sortState={sortState} onSort={toggleSort} />
                     </tr>
-                  ) : (
-                    matchedStudents.map((student) => {
-                      const collectUrl = `/fees/${student._id}/${activeYear}`;
-                      const mobile =
-                        student.mobileNo || student.mobile || student.guardian?.phone || "";
-                      const admType =
-                        student.admissionType || student.admType || "";
-                      return (
-                        <tr key={student._id}>
-                          <td>
-                            <Link className="fees-collect-pill" to={collectUrl}>
-                              Collect Fees
-                            </Link>
-                          </td>
-                          <td className="fees-cell-strong">
-                            <Link className="fees-student-link" to={collectUrl}>
-                              {String(student.name || "-").toUpperCase()}
-                            </Link>
-                          </td>
-                          <td>{admType}</td>
-                          <td>{student.className || "-"}</td>
-                          <td>{student.section || "-"}</td>
-                          <td>{student.admissionNo || student.scholarNo || "-"}</td>
-                          <td>{String(student.fatherName || "-").toUpperCase()}</td>
-                          <td>{mobile}</td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {matchedStudents.length === 0 ? (
+                      <tr>
+                        <td colSpan={8} className="fees-results-empty-cell">
+                          No students matched this filter.
+                        </td>
+                      </tr>
+                    ) : (
+                      matchedStudents.map((student) => {
+                        const collectUrl = `/fees/${student._id}/${activeYear}`;
+                        const mobile =
+                          student.mobileNo || student.mobile || student.guardian?.phone || "";
+                        const admType =
+                          student.admissionType || student.admType || "";
+                        return (
+                          <tr key={student._id}>
+                            <td>
+                              <Link className="fees-collect-pill" to={collectUrl}>
+                                Collect Fees
+                              </Link>
+                            </td>
+                            <td className="fees-cell-strong">
+                              <Link className="fees-student-link" to={collectUrl}>
+                                {String(student.name || "-").toUpperCase()}
+                              </Link>
+                            </td>
+                            <td>{admType}</td>
+                            <td>{student.className || "-"}</td>
+                            <td>{student.section || "-"}</td>
+                            <td>{student.admissionNo || student.scholarNo || "-"}</td>
+                            <td>{String(student.fatherName || "-").toUpperCase()}</td>
+                            <td>{mobile}</td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="fees-mobile-cards student-details-grid">
+                {matchedStudents.length === 0 ? (
+                  <div className="collect-empty-cell">No students matched this filter.</div>
+                ) : (
+                  matchedStudents.map((student) => {
+                    const collectUrl = `/fees/${student._id}/${activeYear}`;
+                    const mobile =
+                      student.mobileNo || student.mobile || student.guardian?.phone || "-";
+                    const admType =
+                      student.admissionType || student.admType || "Regular";
+                    return (
+                      <article key={student._id} className="student-detail-card">
+                        <div className="student-detail-title">
+                          <Link className="fees-student-link" to={collectUrl}>
+                            {String(student.name || "-").toUpperCase()}
+                          </Link>
+                          <span>
+                            {student.className || "-"}
+                            {student.section ? ` (${student.section})` : ""} • Adm:{" "}
+                            {student.admissionNo || student.scholarNo || "-"}
+                          </span>
+                          <small>Father: {String(student.fatherName || "-").toUpperCase()}</small>
+                          <small>Mobile: {mobile}</small>
+                        </div>
+                        <div className="student-detail-meta">
+                          <span>Adm Type: {admType}</span>
+                          <span>Session: {activeYear}</span>
+                        </div>
+                        <div className="student-detail-actions">
+                          <Link className="student-act-red" to={collectUrl}>
+                            Collect Fees
+                          </Link>
+                        </div>
+                      </article>
+                    );
+                  })
+                )}
+              </div>
+            </>
           )}
         </section>
       )}

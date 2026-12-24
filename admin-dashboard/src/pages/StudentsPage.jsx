@@ -32,8 +32,20 @@ function StudentsPage() {
   const [searchDetails, setSearchDetails] = useState("");
   const [quickFilter, setQuickFilter] = useState("");
   const [showDisabled, setShowDisabled] = useState(false);
-  const [viewMode, setViewMode] = useState("list");
+  const [viewMode, setViewMode] = useState(() =>
+    typeof window !== "undefined" && window.innerWidth <= 768 ? "details" : "list"
+  );
   const [sortState, setSortState] = useState({ key: "name", dir: "asc" });
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return undefined;
+    const mq = window.matchMedia("(max-width: 768px)");
+    const syncView = (e) => {
+      if (e.matches) setViewMode("details");
+    };
+    mq.addEventListener?.("change", syncView);
+    return () => mq.removeEventListener?.("change", syncView);
+  }, []);
 
   const navigate = useNavigate();
   const currentUser = getStoredUser();
@@ -464,6 +476,32 @@ function StudentsPage() {
                         <Link to={`/fees/${s._id}/${activeYear}`} className="student-act-red" title="Collect Fees">
                           <IndianRupee size={13} /> Fees
                         </Link>
+                      )}
+                      {canEdit && (
+                        <button
+                          type="button"
+                          className={
+                            ["disabled", "inactive"].includes(String(s.status || "").toLowerCase())
+                              ? "student-act-green"
+                              : "student-act-slate"
+                          }
+                          title={
+                            ["disabled", "inactive"].includes(String(s.status || "").toLowerCase())
+                              ? "Re-Activate Student"
+                              : "Disable Student"
+                          }
+                          onClick={() => handleToggleDisable(s)}
+                        >
+                          {["disabled", "inactive"].includes(String(s.status || "").toLowerCase()) ? (
+                            <>
+                              <RotateCcw size={13} /> Activate
+                            </>
+                          ) : (
+                            <>
+                              <Ban size={13} /> Disable
+                            </>
+                          )}
+                        </button>
                       )}
                     </div>
                   </article>

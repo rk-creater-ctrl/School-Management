@@ -1,41 +1,23 @@
 import { createElement, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import {
   AlertCircle,
-  Bell,
-  Bus,
   Calendar,
   CheckCircle2,
   CircleDollarSign,
   FileDown,
-  Globe2,
   GraduationCap,
   IndianRupee,
-  Package,
   Printer,
   ReceiptText,
   TrendingUp,
-  Users,
   Wallet,
 } from "lucide-react";
 import { erpAPI, feesAPI, studentsAPI, transportAPI } from "../api";
 import { canUseRole, getStoredUser } from "../permissions";
 import { getCurrentAcademicYear } from "../utils/academicYear";
 
-const commandActions = [
-  { label: "Collect Fees", path: "/fees", icon: IndianRupee, roles: ["fees.view"] },
-  { label: "Students", path: "/students", icon: GraduationCap, roles: ["students.view"] },
-  { label: "Staff", path: "/staff", icon: Users, roles: ["staff.view"] },
-  { label: "Website Leads", path: "/website-leads", icon: Globe2, roles: ["website_leads.view"] },
-  { label: "Fee Collections", path: "/fees/collections", icon: ReceiptText, roles: ["fees.manage"] },
-  { label: "Expenses", path: "/expenses/add", icon: Wallet, roles: ["fees.view"] },
-  { label: "Transport", path: "/modules/transport", icon: Bus, roles: ["transport.view"] },
-  { label: "Inventory", path: "/modules/inventory", icon: Package, roles: ["inventory.view"] },
-  { label: "Notifications", path: "/notifications", icon: Bell, roles: ["notifications.view"] },
-];
-
 function DashboardPage() {
-  const navigate = useNavigate();
   const currentUser = getStoredUser();
   const canViewFees = canUseRole(["fees.view"], currentUser);
   const activeYear = getCurrentAcademicYear();
@@ -311,6 +293,13 @@ function DashboardPage() {
       ? new Set(students.map((s) => s.className).filter(Boolean)).size
       : Number(analytics?.totals?.classes || 0);
 
+  const collectionRatePct = feeBreakdown.totalExpected
+    ? Math.min(
+        100,
+        Math.round((feeBreakdown.totalCollection / feeBreakdown.totalExpected) * 100)
+      )
+    : 0;
+
   const financialCards = canViewFees
     ? [
         {
@@ -321,7 +310,7 @@ function DashboardPage() {
           tone: "green",
         },
         {
-          label: "Current Collection (This Month)",
+          label: "Current Collection (Month)",
           value: formatCurrency(feeBreakdown.currentMonthCollection),
           delta: `Session (${activeYear}): ${formatCurrency(feeBreakdown.currentSessionCollection)}`,
           icon: Calendar,
@@ -330,14 +319,15 @@ function DashboardPage() {
         {
           label: "Total Collection",
           value: formatCurrency(feeBreakdown.totalCollection),
-          delta: `Out of ${formatCurrency(feeBreakdown.totalExpected)} billed`,
+          delta: `${collectionRatePct}% of ${formatCurrency(feeBreakdown.totalExpected)} collected`,
+          progress: collectionRatePct,
           icon: CircleDollarSign,
           tone: "purple",
         },
         {
           label: "Total Due / Balance",
           value: formatCurrency(feeBreakdown.totalDue),
-          delta: `${fees.length + transportFees.length} fee plans tracked`,
+          delta: `${fees.length + transportFees.length} active fee plans`,
           icon: AlertCircle,
           tone: "rose",
         },
@@ -364,7 +354,7 @@ function DashboardPage() {
         ]
       : []),
     {
-      label: "Students",
+      label: "Active Students",
       value: activeStudentsCount.toLocaleString(),
       delta: `${disabledStudentsCount} disabled • ${classesCount} classes`,
       icon: GraduationCap,
@@ -378,8 +368,6 @@ function DashboardPage() {
       tone: "amber",
     },
   ];
-
-  const visibleCommands = commandActions.filter((item) => canUseRole(item.roles, currentUser));
 
   function exportAttendanceReport() {
     const labels = analytics?.charts?.attendance?.map((item) => item.label) || [];
@@ -419,53 +407,42 @@ function DashboardPage() {
 
   return (
     <div className="dashboard-grid pro-dashboard">
-      <section className="dashboard-command no-print">
-        <div className="command-title">
-          <span className="eyebrow">Dashboard • {activeYear}</span>
-          <h2>School Control Panel</h2>
-        </div>
-        <div className="command-actions">
-          {visibleCommands.map((item) => (
-            <button
-              className="command-button"
-              key={item.label}
-              type="button"
-              onClick={() => navigate(item.path)}
-            >
-              {createElement(item.icon, { size: 18 })}
-              <span>{item.label}</span>
-            </button>
-          ))}
-        </div>
-      </section>
-
       {dataStatus && <div className="inline-alert dashboard-alert">{dataStatus}</div>}
 
       {financialCards.length > 0 && (
         <section className="dashboard-kpi-grid">
           {financialCards.map((card) => (
-            <article className={`metric-card tone-${card.tone}`} key={card.label}>
-              <div className="metric-icon">{createElement(card.icon, { size: 20 })}</div>
-              <span>{card.label}</span>
-              <strong>{card.value}</strong>
-              <small>
-                <TrendingUp size={14} /> {card.delta}
+            <article className={`metric-card dashboard-stat-card tone-${card.tone}`} key={card.label}>
+              <div className="dashboard-stat-top">
+                <div className="dashboard-stat-copy">
+                  <span className="dashboard-stat-label">{card.label}</span>
+                  <strong className="dashboard-stat-value">{card.value}</strong>
+                </div>
+                <div className="metric-icon">{createElement(card.icon, { size: 18 })}</div>
+              </div>
+              {typeof card.progress === "number" && (
+                <div className="dashboard-stat-progress" aria-label={`${card.progress}% collected`}>
+                  <i style={{ width: `${card.progress}%` }} />
+                </div>
+              )}
+              <small className="dashboard-stat-delta">
+                <TrendingUp size={13} /> {card.delta}
               </small>
             </article>
           ))}
         </section>
       )}
 
-      <section className="dashboard-kpi-grid">
+      <section className="dashboard-ops-strip">
         {operationalCards.map((card) => (
-          <article className={`metric-card tone-${card.tone}`} key={card.label}>
-            <div className="metric-icon">{createElement(card.icon, { size: 20 })}</div>
-            <span>{card.label}</span>
+          <div className={`dashboard-ops-item tone-${card.tone}`} key={card.label}>
+            <div className="dashboard-ops-head">
+              <span>{card.label}</span>
+              <span className="dashboard-ops-icon">{createElement(card.icon, { size: 15 })}</span>
+            </div>
             <strong>{card.value}</strong>
-            <small>
-              <TrendingUp size={14} /> {card.delta}
-            </small>
-          </article>
+            <small>{card.delta}</small>
+          </div>
         ))}
       </section>
 
@@ -634,7 +611,7 @@ function DashboardPage() {
       </section>
 
       {canViewFees && (
-        <section className="chart-card">
+        <section className="chart-card dashboard-chart-half">
           <div className="section-heading">
             <div>
               <span className="eyebrow">Fees</span>
