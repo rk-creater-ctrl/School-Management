@@ -113,6 +113,7 @@ function FeeDetailPage() {
   const [transportFees, setTransportFees] = useState([]);
   const [allStudentTransportFees, setAllStudentTransportFees] = useState([]);
   const [transportVehicles, setTransportVehicles] = useState([]);
+  const [classStructures, setClassStructures] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -173,6 +174,7 @@ function FeeDetailPage() {
       studentPlansRes,
       transportFeesRes,
       vehiclesRes,
+      structuresRes,
     ] = await Promise.all([
       studentsAPI.getById(studentId).catch(async () => {
         const all = await studentsAPI.getAll();
@@ -186,6 +188,7 @@ function FeeDetailPage() {
       feesAPI.getByStudent(studentId).catch(() => ({ data: [] })),
       transportAPI.getFees({}).catch(() => ({ data: [] })),
       transportAPI.getVehicles({ academicYear: year }).catch(() => ({ data: [] })),
+      feesAPI.getStructures().catch(() => ({ data: [] })),
     ]);
 
     const nextStudent = studentRes?.data || null;
@@ -208,6 +211,7 @@ function FeeDetailPage() {
       allTransportForStudent,
       yearTransportForStudent,
       vehicles: vehiclesRes?.data || [],
+      classStructures: structuresRes?.data || [],
     };
   }, [studentId, year]);
 
@@ -222,6 +226,7 @@ function FeeDetailPage() {
       setAllStudentTransportFees(data.allTransportForStudent);
       setTransportFees(data.yearTransportForStudent);
       setTransportVehicles(data.vehicles);
+      setClassStructures(data.classStructures || []);
       setLateFeeSetting(
         data.nextTuitionItem?.lateFeeAmount ? String(data.nextTuitionItem.lateFeeAmount) : "10"
       );
@@ -244,6 +249,7 @@ function FeeDetailPage() {
         setAllStudentTransportFees(data.allTransportForStudent);
         setTransportFees(data.yearTransportForStudent);
         setTransportVehicles(data.vehicles);
+        setClassStructures(data.classStructures || []);
         setLateFeeSetting(
           data.nextTuitionItem?.lateFeeAmount ? String(data.nextTuitionItem.lateFeeAmount) : "10"
         );
@@ -268,6 +274,39 @@ function FeeDetailPage() {
       plan?.items?.find((i) => i.type === "TUITION" && i.mode === "MONTHLY") || null,
     [plan]
   );
+
+  const hasAnyTuition = useMemo(
+    () => Boolean(plan?.items?.some((i) => i.type === "TUITION")),
+    [plan]
+  );
+
+  const activeBillingMode = useMemo(() => {
+    if (plan?.billingPlanType) return plan.billingPlanType;
+    if (tuitionItem) return "MONTHLY";
+    const yearItem = plan?.items?.find((i) => i.type === "TUITION" && i.scheduleMode === "YEARLY");
+    if (yearItem) return "YEARLY";
+    const instItem = plan?.items?.find(
+      (i) => i.type === "TUITION" && i.scheduleMode === "INSTALLMENTS"
+    );
+    if (instItem) return "INSTALLMENTS";
+    return "INSTALLMENTS";
+  }, [plan, tuitionItem]);
+
+  const matchedClassStructure = useMemo(() => {
+    const classKey = String(student?.className || plan?.className || "")
+      .toLowerCase()
+      .replace(/[^a-z0-9+]+/g, "");
+    return (
+      classStructures.find(
+        (entry) =>
+          String(entry.className || "")
+            .toLowerCase()
+            .replace(/[^a-z0-9+]+/g, "") === classKey
+      ) ||
+      plan?.scheduleSnapshot ||
+      null
+    );
+  }, [classStructures, plan, student]);
 
   // Build normalized rows for the "Fees Session : <year>" table
   const sessionRows = useMemo(() => {
@@ -1095,6 +1134,28 @@ function FeeDetailPage() {
     }
   }
 
+  async function handleSwitchBillingMode(nextPlanType) {
+    if (!plan?._id || nextPlanType === activeBillingMode) return;
+    const allowed = await requireRolePassword(
+      `switch fee schedule to ${nextPlanType.toLowerCase()}`,
+      ["superadmin", "accountant"]
+    );
+    if (!allowed) return;
+
+    try {
+      setBusy(true);
+      setError("");
+      await feesAPI.switchPlan(plan._id, nextPlanType);
+      setStatusMessage(`Fee schedule switched to ${nextPlanType}.`);
+      await loadData();
+    } catch (err) {
+      console.error(err);
+      setError(err.response?.data?.error || "Failed to switch fee schedule.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function handlePrintFeeCard() {
     window.print();
   }
@@ -1141,7 +1202,7 @@ function FeeDetailPage() {
             value={year}
             onChange={(nextYear) => navigate(`/fees/${studentId}/${nextYear}`)}
           />
-          {canManageFees && !tuitionItem && (
+          {canManageFees && !hasAnyTuition && (
             <button
               type="button"
               className="secondary-button"
@@ -1373,7 +1434,48 @@ function FeeDetailPage() {
       {/* Main Session Ledger Table */}
       <section className="collect-session-card">
         <header className="collect-session-head">
-          <h3>Fees Session : {year}</h3>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+            <h3>Fees Session : {year}</h3>
+            {plan?._id && canManageFees && (
+              <div className="receipt-orientation-toggle no-print" role="group" aria-label="Fee schedule mode">
+                <span>Fee Plan</span>
+                {[
+                  {
+                    id: "INSTALLMENTS",
+                    label: "4 Installments",
+                    hint: matchedClassStructure?.annualAmount
+                      ? ` (${formatCurrency(matchedClassStructure.annualAmount)})`
+                      : "",
+                  },
+                  {
+                    id: "MONTHLY",
+                    label: "Monthly (10m)",
+                    hint: matchedClassStructure?.monthlyAmount
+                      ? ` (${formatCurrency(matchedClassStructure.monthlyAmount)}/m)`
+                      : "",
+                  },
+                  {
+                    id: "YEARLY",
+                    label: "Yearly",
+                    hint: matchedClassStructure?.annualAmount
+                      ? ` (${formatCurrency(matchedClassStructure.annualAmount)})`
+                      : "",
+                  },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    disabled={busy}
+                    className={activeBillingMode === opt.id ? "active" : ""}
+                    onClick={() => handleSwitchBillingMode(opt.id)}
+                  >
+                    {opt.label}
+                    {opt.hint}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           <div className="collect-session-head-meta no-print">
             {activeSelectedRowIds.length > 0 && (
               <span>{activeSelectedRowIds.length} selected</span>

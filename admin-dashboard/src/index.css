@@ -4796,24 +4796,62 @@ td { color: var(--text); }
     break-inside: avoid;
     page-break-inside: avoid;
   }
-  .modal-backdrop { position: static; display: block; padding: 0; background: white; }
-  .receipt-modal { width: 100%; max-height: none; overflow: visible; padding: 0; border: 0; background: white; }
-  body.receipt-printing .app-shell {
+  .modal-backdrop {
+    position: static !important;
+    inset: auto !important;
     display: block !important;
+    padding: 0 !important;
+    background: white !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    overflow: visible !important;
+  }
+  .receipt-modal {
+    position: static !important;
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: white !important;
+  }
+  body.receipt-printing .app-shell,
+  body.receipt-printing .main-frame,
+  body.receipt-printing .content-panel {
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
     min-height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
     background: white !important;
   }
   body.receipt-printing {
     width: 210mm;
     min-height: auto;
     overflow: visible !important;
+    background: white !important;
   }
   body.receipt-printing.receipt-print-landscape {
     width: 297mm;
     min-height: 205mm;
   }
-  body.receipt-printing .content-panel > :not(.modal-backdrop) {
+  body.receipt-printing .content-panel > :not(.modal-backdrop):not(:has(.receipt-a4-page)),
+  body.receipt-printing .collect-fee-shell > :not(.modal-backdrop) {
     display: none !important;
+  }
+  body.receipt-printing .collect-fee-shell {
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: white !important;
   }
   body.receipt-printing * { visibility: hidden !important; }
   body.receipt-printing .receipt-a4-page,
@@ -4821,141 +4859,18 @@ td { color: var(--text); }
   body.receipt-printing .receipt-print-area,
   body.receipt-printing .receipt-print-area * { visibility: visible !important; }
   body.receipt-printing .receipt-a4-page {
-    position: static;
-    inset: 0 auto auto 0;
+    position: static !important;
+    inset: auto !important;
     width: 210mm;
     height: auto;
     min-height: 0;
     max-width: 210mm;
-    overflow: visible;
+    overflow: visible !important;
     margin: 0 auto;
     padding: 0;
     border: 0;
     border-radius: 0;
     background: white;
-  }
-  body.receipt-printing.receipt-print-landscape .receipt-a4-page {
-    width: 297mm;
-    height: 204mm;
-    min-height: 204mm;
-    max-width: 297mm;
-  }
-  body.receipt-printing .receipt-print-area {
-    width: 100%;
-    height: auto;
-    min-height: 112mm;
-    max-height: none;
-    overflow: visible;
-    margin: 0;
-    padding: 3mm;
-    border: 1px solid #111827;
-    border-radius: 2.5mm;
-    direction: ltr;
-    break-inside: auto;
-    page-break-inside: auto;
-    page-break-after: auto;
-  }
-  body.receipt-printing.receipt-print-landscape .receipt-print-area {
-    min-height: 84mm;
-  }
-  body.receipt-printing .receipt-header {
-    gap: 8px;
-    padding-bottom: 3mm;
-  }
-  body.receipt-printing .receipt-school-brand {
-    gap: 7px;
-  }
-  body.receipt-printing .receipt-school-brand img,
-  body.receipt-printing .receipt-logo-fallback {
-    width: 38px;
-    height: 38px;
-    flex-basis: 38px;
-  }
-  body.receipt-printing .receipt-header h2 {
-    margin: 0;
-    font-size: 16px;
-    line-height: 1.1;
-  }
-  body.receipt-printing .receipt-school-description {
-    max-width: 122mm;
-    margin: 1mm 0;
-    font-size: 7.5px;
-    line-height: 1.2;
-  }
-  body.receipt-printing .receipt-header span,
-  body.receipt-printing .receipt-number span {
-    font-size: 8.5px;
-  }
-  body.receipt-printing .receipt-number {
-    min-width: 34mm;
-  }
-  body.receipt-printing .receipt-number strong {
-    font-size: 9px;
-    word-break: break-word;
-  }
-  body.receipt-printing .receipt-info-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 1.7mm 3mm;
-    margin: 2.5mm 0 2mm;
-  }
-  body.receipt-printing.receipt-print-landscape .receipt-info-grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-  body.receipt-printing .receipt-info-grid div {
-    gap: 1px;
-    padding-bottom: 1.2mm;
-  }
-  body.receipt-printing .receipt-info-grid span {
-    font-size: 7.5px;
-  }
-  body.receipt-printing .receipt-info-grid strong {
-    font-size: 8.8px;
-    line-height: 1.2;
-  }
-  body.receipt-printing .receipt-lines {
-    margin: 2mm 0 1.5mm;
-    font-size: 8.2px;
-    line-height: 1.15;
-    break-inside: avoid;
-    page-break-inside: avoid;
-  }
-  body.receipt-printing .receipt-lines th,
-  body.receipt-printing .receipt-lines td {
-    padding: 1mm 1.5mm;
-  }
-  body.receipt-printing .receipt-lines tr {
-    break-inside: avoid;
-    page-break-inside: avoid;
-  }
-  body.receipt-printing .receipt-note-box {
-    min-height: 12mm;
-    margin-top: 2mm;
-    padding: 1.5mm 2mm;
-  }
-  body.receipt-printing .receipt-note-box span,
-  body.receipt-printing .receipt-signature span {
-    font-size: 7.5px;
-  }
-  body.receipt-printing .receipt-note-box p {
-    min-height: 4mm;
-    font-size: 8px;
-    line-height: 1.25;
-  }
-  body.receipt-printing .receipt-footer {
-    gap: 8px;
-    margin-top: 3mm;
-    padding-top: 3mm;
-    font-size: 8px;
-    break-inside: avoid;
-    page-break-inside: avoid;
-  }
-  body.receipt-printing .receipt-signature {
-    min-width: 34mm;
-    gap: 5mm;
-  }
-  body.receipt-printing .receipt-signature strong {
-    padding-top: 1.2mm;
-    font-size: 8px;
   }
   body.receipt-printing.receipt-print-landscape .receipt-a4-page {
     width: 297mm;

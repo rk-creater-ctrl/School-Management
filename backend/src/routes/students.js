@@ -8,6 +8,7 @@ const {
   filterStudentsForUser,
   handleAccessError,
 } = require("../utils/accessScope");
+const { getActiveAcademicYearLabel, ensureStudentFeePlan } = require("../utils/feePlanAuto");
 
 const router = express.Router();
 const STUDENT_READ_ROLES = ["students.view"];
@@ -83,6 +84,12 @@ router.post("/", authorize("students.create", "students.manage"), async (req, re
 
     const student = new Student(data);
     await student.save();
+    try {
+      const activeYear = await getActiveAcademicYearLabel();
+      await ensureStudentFeePlan(student, activeYear);
+    } catch (feeErr) {
+      console.error("Auto fee plan creation skipped:", feeErr.message);
+    }
     return res.status(201).json(student);
   } catch (err) {
     console.error("Error creating student", err);

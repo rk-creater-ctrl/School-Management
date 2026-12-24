@@ -1,5 +1,6 @@
 const express = require("express");
 const Fee = require("../models/Fee");
+const ModuleRecord = require("../models/ModuleRecord");
 const Student = require("../models/Student");
 const auth = require("../middleware/auth");
 const { authorize } = require("../middleware/auth");
@@ -9,6 +10,20 @@ const {
   filterStudentsForUser,
   handleAccessError,
 } = require("../utils/accessScope");
+const {
+  canonicalClassKey,
+  normalizePlanType,
+  resolveClassFeeStructure,
+  buildTuitionItemsForPlanType,
+} = require("../utils/feeStructureCatalog");
+const {
+  getActiveAcademicYearLabel,
+  loadMergedFeeStructures,
+  ensureStudentFeePlan,
+  ensureMissingPlansForYear,
+  hasTuitionPayments,
+  applyClassStructureToUnpaidStudents,
+} = require("../utils/feePlanAuto");
 
 const router = express.Router();
 const FEE_VIEW_ROLES = ["fees.view"];
@@ -348,9 +363,181 @@ function recomputeTotals(fee, asOf = new Date()) {
   fee.dueAmount = Math.max(0, due);
 }
 
-// Get all fee plans (admin list)
+// Get pre-configured class fee structures (Monthly, Yearly, 4 Installments)
+router.get("/structures", authorize(...FEE_VIEW_ROLES), async (req, res) => {
+  try {
+    const structures = await loadMergedFeeStructures();
+    res.json(structures);
+  } catch (err) {
+    console.error("Error loading fee structures", err);
+    res.status(500).json({ error: "Failed to load class fee structures" });
+  }
+});
+
+// Save or update a class fee structure (and optionally sync existing unpaid students)
+router.put("/structures", authorize(...FEE_MANAGE_ROLES), async (req, res) => {
+  try {
+    const {
+      className,
+      schoolLabel,
+      defaultPlanType = "INSTALLMENTS",
+      annualAmount,
+      monthlyAmount,
+      installments = [],
+      lateFeeAmount = DEFAULT_LATE_FEE_PER_DAY,
+      extraHeads = [],
+      academicYear,
+      applyToExisting = true,
+    } = req.body;
+
+    if (!normalizeText(className)) {
+      return res.status(400).json({ error: "className is required" });
+    }
+
+    const cleanInstallments = [0, 1, 2, 3].map((idx) => normalizeMoney(installments[idx]));
+    const instTotal = cleanInstallments.reduce((sum, amt) => sum + amt, 0);
+    const cleanAnnual = normalizeMoney(annualAmount) || instTotal;
+    const cleanMonthly =
+      normalizeMoney(monthlyAmount) ||
+      (cleanAnnual > 0 ? Math.round(cleanAnnual / DEFAULT_MONTHS.length) : 0);
+    const cleanLateFee = normalizeMoney(lateFeeAmount) || DEFAULT_LATE_FEE_PER_DAY;
+    const normalizedPlanType = normalizePlanType(defaultPlanType, "INSTALLMENTS");
+    const targetKey = canonicalClassKey(className);
+
+    const existingRecords = await ModuleRecord.find({ module: "feesConfig" });
+    const existingRecord = (existingRecords || []).find(
+      (r) =>
+        r.payload?.configType === "classStructure" &&
+        canonicalClassKey(r.payload?.className || r.title) === targetKey
+    );
+
+    const payload = {
+      configType: "classStructure",
+      className: normalizeText(className),
+      schoolLabel: normalizeText(schoolLabel, "School"),
+      defaultPlanType: normalizedPlanType,
+      annualAmount: cleanAnnual,
+      monthlyAmount: cleanMonthly,
+      installments: cleanInstallments,
+      lateFeeAmount: cleanLateFee,
+      extraHeads: Array.isArray(extraHeads) ? extraHeads : [],
+    };
+
+    if (existingRecord) {
+      existingRecord.title = payload.className;
+      existingRecord.groupName = payload.defaultPlanType;
+      existingRecord.status = "Active";
+      existingRecord.payload = payload;
+      await existingRecord.save();
+    } else {
+      await ModuleRecord.create({
+        module: "feesConfig",
+        title: payload.className,
+        groupName: payload.defaultPlanType,
+        status: "Active",
+        payload,
+      });
+    }
+
+    let syncSummary = { created: 0, updated: 0, skippedPaid: 0 };
+    if (applyToExisting !== false) {
+      const targetYear = normalizeText(academicYear) || (await getActiveAcademicYearLabel());
+      syncSummary = await applyClassStructureToUnpaidStudents({
+        academicYear: targetYear,
+        structure: payload,
+        recomputeTotals,
+      });
+    }
+
+    const updatedStructures = await loadMergedFeeStructures();
+    res.json({
+      structure: resolveClassFeeStructure(payload.className, updatedStructures),
+      structures: updatedStructures,
+      syncSummary,
+    });
+  } catch (err) {
+    console.error("Error saving class fee structure", err);
+    res.status(500).json({ error: err.message || "Failed to save class fee structure" });
+  }
+});
+
+// Initialize fee plans early for all missing students (optionally filtered by className)
+router.post("/initialize-all", authorize(...FEE_CREATE_ROLES), async (req, res) => {
+  try {
+    const { academicYear, className = "", planType = "" } = req.body || {};
+    const targetYear = normalizeText(academicYear) || (await getActiveAcademicYearLabel());
+    const result = await ensureMissingPlansForYear({
+      academicYear: targetYear,
+      targetClassName: className,
+      planTypeOverride: planType,
+      recomputeTotals,
+    });
+    res.json(result);
+  } catch (err) {
+    console.error("Error initializing fee plans", err);
+    res.status(500).json({ error: err.message || "Failed to initialize fee plans" });
+  }
+});
+
+// Switch a student's fee schedule between MONTHLY, INSTALLMENTS, and YEARLY
+router.patch("/:feeId/switch-plan", authorize(...FEE_MANAGE_ROLES), async (req, res) => {
+  try {
+    const { feeId } = req.params;
+    const { planType } = req.body || {};
+    const nextPlanType = normalizePlanType(planType, "");
+    if (!nextPlanType) {
+      return res.status(400).json({ error: "planType must be MONTHLY, INSTALLMENTS, or YEARLY" });
+    }
+
+    const fee = await Fee.findById(feeId);
+    if (!fee) return res.status(404).json({ error: "Fee plan not found" });
+
+    if (hasTuitionPayments(fee)) {
+      return res.status(400).json({
+        error: "Cannot change billing schedule because tuition payments are already recorded. Revert paid tuition receipts first.",
+      });
+    }
+
+    const student = await Student.findById(fee.student);
+    const mergedStructures = await loadMergedFeeStructures();
+    const structure =
+      resolveClassFeeStructure(student?.className || fee.className, mergedStructures) ||
+      fee.scheduleSnapshot;
+
+    if (!structure) {
+      return res.status(404).json({ error: "No class fee structure configured for this student." });
+    }
+
+    const nextTuitionItems = buildTuitionItemsForPlanType(nextPlanType, structure);
+    if (nextTuitionItems.length === 0) {
+      return res.status(400).json({
+        error: `No ${nextPlanType.toLowerCase()} fee schedule configured for ${fee.className || "this class"}.`,
+      });
+    }
+
+    const nonTuitionItems = (fee.items || []).filter((item) => item.type !== "TUITION");
+    fee.billingPlanType = nextPlanType;
+    fee.scheduleSnapshot = {
+      monthlyAmount: structure.monthlyAmount,
+      annualAmount: structure.annualAmount,
+      installments: structure.installments,
+      lateFeeAmount: structure.lateFeeAmount,
+    };
+    fee.items = [...nextTuitionItems, ...nonTuitionItems];
+    recomputeTotals(fee);
+    await fee.save();
+
+    res.json(fee);
+  } catch (err) {
+    console.error("Error switching fee plan mode", err);
+    res.status(500).json({ error: err.message || "Failed to switch fee schedule" });
+  }
+});
+
+// Get all fee plans (admin list) - auto-provisions missing active-year plans early
 router.get("/", authorize(...FEE_VIEW_ROLES), async (req, res) => {
   try {
+    await ensureMissingPlansForYear({ recomputeTotals }).catch(() => {});
     const fees = await filterFeesForUser(await Fee.find().sort({ createdAt: -1 }), req.user);
     fees.forEach((fee) => recomputeTotals(fee));
     res.json(fees);
@@ -360,15 +547,19 @@ router.get("/", authorize(...FEE_VIEW_ROLES), async (req, res) => {
   }
 });
 
-// Get detail for one student + year
+// Get detail for one student + year (auto-provisions from class structure if missing)
 router.get("/student/:studentId/year/:year", authorize(...FEE_VIEW_ROLES), async (req, res) => {
   try {
     const { studentId, year } = req.params;
-    await assertStudentAccess(Student, studentId, req.user, ["accountant"]);
-    const fee = await Fee.findOne({
+    const student = await assertStudentAccess(Student, studentId, req.user, ["accountant"]);
+    let fee = await Fee.findOne({
       student: studentId,
       academicYear: year,
     });
+
+    if (!fee) {
+      fee = await ensureStudentFeePlan(student, year, recomputeTotals);
+    }
 
     if (!fee) return res.status(404).json({ error: "Fee plan not found" });
 
@@ -384,10 +575,15 @@ router.get("/student/:studentId/year/:year", authorize(...FEE_VIEW_ROLES), async
 // Get all plans for one student (student app)
 router.get("/student/:studentId", authorize(...FEE_VIEW_ROLES), async (req, res) => {
   try {
-    await assertStudentAccess(Student, req.params.studentId, req.user, ["accountant"]);
-    const fees = await Fee.find({ student: req.params.studentId }).sort({
+    const student = await assertStudentAccess(Student, req.params.studentId, req.user, ["accountant"]);
+    let fees = await Fee.find({ student: req.params.studentId }).sort({
       academicYear: -1,
     });
+    if (!fees.length) {
+      const activeYear = await getActiveAcademicYearLabel();
+      const autoPlan = await ensureStudentFeePlan(student, activeYear, recomputeTotals);
+      if (autoPlan) fees = [autoPlan];
+    }
     fees.forEach((fee) => recomputeTotals(fee));
     res.json(fees);
   } catch (err) {

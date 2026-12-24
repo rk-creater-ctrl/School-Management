@@ -43,6 +43,7 @@ function FeesConfigPage() {
   const [fees, setFees] = useState([]);
   const [classes, setClasses] = useState([]);
   const [configRecords, setConfigRecords] = useState([]);
+  const [classStructures, setClassStructures] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -65,7 +66,14 @@ function FeesConfigPage() {
   // Fee Structure Form
   const [structureForm, setStructureForm] = useState({
     className: "",
-    monthlyTuition: "",
+    schoolLabel: "Savvy Mother Toddler",
+    defaultPlanType: "INSTALLMENTS",
+    annualAmount: "",
+    monthlyAmount: "",
+    installment1: "",
+    installment2: "",
+    installment3: "",
+    installment4: "",
     lateFeePerDay: "10",
     selectedHeadIds: [],
   });
@@ -90,11 +98,12 @@ function FeesConfigPage() {
   const [alertClass, setAlertClass] = useState("");
 
   const fetchAll = useCallback(async () => {
-    const [studentsRes, feesRes, classesRes, cfgRes] = await Promise.all([
+    const [studentsRes, feesRes, classesRes, cfgRes, structuresRes] = await Promise.all([
       studentsAPI.getAll(),
       feesAPI.getAll(),
       studentsAPI.getClasses().catch(() => ({ data: [] })),
       erpAPI.list("feesConfig").catch(() => ({ data: [] })),
+      feesAPI.getStructures().catch(() => ({ data: [] })),
     ]);
 
     return {
@@ -102,6 +111,7 @@ function FeesConfigPage() {
       fees: feesRes.data || [],
       classes: classesRes.data || [],
       configRecords: cfgRes.data || [],
+      classStructures: structuresRes.data || [],
     };
   }, []);
 
@@ -114,6 +124,7 @@ function FeesConfigPage() {
         setFees(data.fees);
         setClasses(data.classes);
         setConfigRecords(data.configRecords);
+        setClassStructures(data.classStructures);
         setError("");
       })
       .catch((err) => {
@@ -136,6 +147,7 @@ function FeesConfigPage() {
     setFees(data.fees);
     setClasses(data.classes);
     setConfigRecords(data.configRecords);
+    setClassStructures(data.classStructures);
   }
 
   const classOptions = useMemo(() => {
@@ -231,70 +243,114 @@ function FeesConfigPage() {
     }
   }
 
+  const structureClassOptions = useMemo(() => {
+    const set = new Set([
+      ...classStructures.map((s) => s.className).filter(Boolean),
+      ...classOptions,
+    ]);
+    return Array.from(set);
+  }, [classOptions, classStructures]);
+
+  function loadClassStructureIntoForm(targetClassName) {
+    const match = classStructures.find(
+      (s) => String(s.className || "").toLowerCase() === String(targetClassName || "").toLowerCase()
+    );
+    if (!match) {
+      setStructureForm((prev) => ({
+        ...prev,
+        className: targetClassName,
+      }));
+      return;
+    }
+
+    const inst = match.installments || [0, 0, 0, 0];
+    setStructureForm((prev) => ({
+      ...prev,
+      className: targetClassName || match.className,
+      schoolLabel: match.schoolLabel || "School",
+      defaultPlanType: match.defaultPlanType || "INSTALLMENTS",
+      annualAmount: String(match.annualAmount || ""),
+      monthlyAmount: String(match.monthlyAmount || ""),
+      installment1: String(inst[0] || ""),
+      installment2: String(inst[1] || ""),
+      installment3: String(inst[2] || ""),
+      installment4: String(inst[3] || ""),
+      lateFeePerDay: String(match.lateFeeAmount || 10),
+    }));
+  }
+
   async function handleApplyStructure(event) {
     event.preventDefault();
     if (!structureForm.className) {
       setError("Select a Class first.");
       return;
     }
-    const allowed = await requireRolePassword("apply class fee structure", ["superadmin", "accountant"]);
+    const allowed = await requireRolePassword("save and apply class fee structure", [
+      "superadmin",
+      "accountant",
+    ]);
     if (!allowed) return;
 
-    const classStudents = students.filter((s) => s.className === structureForm.className);
-    if (classStudents.length === 0) {
-      setError("No students found in selected class.");
-      return;
-    }
-
-    const pickedHeads = heads.filter((h) => structureForm.selectedHeadIds.includes(h._id));
-    let updatedCount = 0;
+    const pickedHeads = heads
+      .filter((h) => structureForm.selectedHeadIds.includes(h._id))
+      .map((h) => ({
+        title: h.title,
+        type: h.payload?.type || "OTHER",
+        amount: Number(h.payload?.amount || 0),
+        applicableMonth:
+          h.payload?.applicableMonth || (h.payload?.type === "EXAM" ? "September" : ""),
+      }));
 
     try {
       setBusy(true);
       setError("");
+      const res = await feesAPI.saveStructure({
+        className: structureForm.className,
+        schoolLabel: structureForm.schoolLabel,
+        defaultPlanType: structureForm.defaultPlanType,
+        annualAmount: Number(structureForm.annualAmount || 0),
+        monthlyAmount: Number(structureForm.monthlyAmount || 0),
+        installments: [
+          Number(structureForm.installment1 || 0),
+          Number(structureForm.installment2 || 0),
+          Number(structureForm.installment3 || 0),
+          Number(structureForm.installment4 || 0),
+        ],
+        lateFeeAmount: Number(structureForm.lateFeePerDay || 10),
+        extraHeads: pickedHeads,
+        academicYear,
+        applyToExisting: true,
+      });
 
-      for (const student of classStudents) {
-        const existingPlan = planByStudentId.get(String(student._id));
-        const hasTuition = existingPlan?.items?.some(
-          (i) => i.type === "TUITION" && i.mode === "MONTHLY"
-        );
-
-        if (structureForm.monthlyTuition && Number(structureForm.monthlyTuition) > 0 && !hasTuition) {
-          await feesAPI.createTuition({
-            studentId: student._id,
-            academicYear,
-            monthlyAmount: Number(structureForm.monthlyTuition),
-            lateFeeAmount: Number(structureForm.lateFeePerDay || 10),
-          });
-          updatedCount += 1;
-        }
-
-        for (const head of pickedHeads) {
-          const alreadyHasHead = existingPlan?.items?.some(
-            (i) => String(i.label || "").toLowerCase() === String(head.title || "").toLowerCase()
-          );
-          if (!alreadyHasHead && Number(head.payload?.amount || 0) > 0) {
-            await feesAPI.addItem({
-              studentId: student._id,
-              academicYear,
-              label: head.title,
-              type: head.payload?.type || "OTHER",
-              amount: Number(head.payload?.amount || 0),
-              applicableMonth:
-                head.payload?.applicableMonth ||
-                (head.payload?.type === "EXAM" ? "September" : ""),
-            });
-            updatedCount += 1;
-          }
-        }
-      }
-
+      const sync = res.data?.syncSummary || {};
       setStatusMessage(
-        `Applied fee structure across ${classStudents.length} students (${updatedCount} allocations added).`
+        `Saved ${structureForm.className} structure (${structureForm.defaultPlanType}). Synced ${sync.created || 0} new & ${sync.updated || 0} existing student plans${sync.skippedPaid ? ` (${sync.skippedPaid} paid kept unchanged)` : ""}.`
       );
       await reloadData();
     } catch (err) {
       setError(err.response?.data?.error || "Failed to apply fee structure.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleInitializeAllClasses() {
+    const allowed = await requireRolePassword("initialize fee plans for all missing students", [
+      "superadmin",
+      "accountant",
+    ]);
+    if (!allowed) return;
+
+    try {
+      setBusy(true);
+      setError("");
+      const res = await feesAPI.initializeAll({ academicYear });
+      setStatusMessage(
+        `Initialized fee plans early for ${academicYear}: ${res.data?.createdCount || 0} missing student plans created.`
+      );
+      await reloadData();
+    } catch (err) {
+      setError(err.response?.data?.error || "Failed to initialize fee plans.");
     } finally {
       setBusy(false);
     }
@@ -677,102 +733,240 @@ function FeesConfigPage() {
       )}
 
       {activeTab === "structure" && (
-        <section className="fees-search-card">
-          <form className="erp-stack" onSubmit={handleApplyStructure}>
-            <div className="erp-card-head">
-              <h3>Apply Class Fee Structure ({academicYear})</h3>
-            </div>
-            <p style={{ margin: 0, fontSize: 13, color: "#475569" }}>
-              Select a Class, enter monthly tuition &amp; check any Exam/Other Fee Heads to
-              automatically create missing plans for all students in that class.
-            </p>
-
-            <div className="erp-filter-bar">
-              <label className="fees-light-field">
-                <span>Class *</span>
-                <select
-                  required
-                  value={structureForm.className}
-                  onChange={(e) =>
-                    setStructureForm((prev) => ({ ...prev, className: e.target.value }))
-                  }
-                >
-                  <option value="">Select Class</option>
-                  {classOptions.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="fees-light-field">
-                <span>Monthly Tuition Amount (₹)</span>
-                <input
-                  type="number"
-                  min="0"
-                  value={structureForm.monthlyTuition}
-                  onChange={(e) =>
-                    setStructureForm((prev) => ({ ...prev, monthlyTuition: e.target.value }))
-                  }
-                  placeholder="e.g. 2765"
-                />
-              </label>
-
-              <label className="fees-light-field">
-                <span>Late Fee / Day (10th–30th, ₹)</span>
-                <input
-                  type="number"
-                  min="0"
-                  value={structureForm.lateFeePerDay}
-                  onChange={(e) =>
-                    setStructureForm((prev) => ({ ...prev, lateFeePerDay: e.target.value }))
-                  }
-                />
-              </label>
-            </div>
-
-            <div>
-              <strong style={{ fontSize: 13, color: "#334155", display: "block", marginBottom: 8 }}>
-                Include Additional Fee Heads:
-              </strong>
-              <div className="erp-checkbox-grid">
-                {heads.map((h) => (
-                  <label key={h._id} className="collect-check-label">
-                    <input
-                      type="checkbox"
-                      checked={structureForm.selectedHeadIds.includes(h._id)}
-                      onChange={() =>
-                        setStructureForm((prev) => ({
-                          ...prev,
-                          selectedHeadIds: prev.selectedHeadIds.includes(h._id)
-                            ? prev.selectedHeadIds.filter((id) => id !== h._id)
-                            : [...prev.selectedHeadIds, h._id],
-                        }))
-                      }
-                    />
-                    <span>
-                      {h.title} (₹{h.payload?.amount || 0})
-                    </span>
-                  </label>
-                ))}
-                {heads.length === 0 && (
-                  <span className="erp-muted-tag">
-                    Add heads in the &quot;Fees Head&quot; tab to attach Exam/Other heads automatically.
-                  </span>
+        <div className="erp-stack">
+          <section className="fees-search-card">
+            <form className="erp-stack" onSubmit={handleApplyStructure}>
+              <div className="erp-card-head" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+                <h3>Pre-Configured Class Fee Structure ({academicYear})</h3>
+                {canManage && (
+                  <button
+                    type="button"
+                    className="fees-purple-btn"
+                    disabled={busy}
+                    onClick={handleInitializeAllClasses}
+                  >
+                    <Check size={14} /> Auto-Create Missing Plans ({academicYear})
+                  </button>
                 )}
               </div>
-            </div>
+              <p style={{ margin: 0, fontSize: 13, color: "#475569" }}>
+                All classes are pre-configured with <strong>Yearly</strong>, <strong>Monthly (10 Months)</strong>, and{" "}
+                <strong>4 Installments (July–October)</strong> schedules so every new admission and existing student
+                automatically receives fees without manual entry. Edit any class below to update &amp; sync.
+              </p>
 
-            {canManage && (
-              <div>
-                <button type="submit" className="fees-purple-btn" disabled={busy}>
-                  <Check size={14} /> {busy ? "Applying..." : "Apply Fee Structure to Class"}
-                </button>
+              <div className="erp-filter-bar">
+                <label className="fees-light-field">
+                  <span>Class *</span>
+                  <select
+                    required
+                    value={structureForm.className}
+                    onChange={(e) => loadClassStructureIntoForm(e.target.value)}
+                  >
+                    <option value="">Select Class</option>
+                    {structureClassOptions.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="fees-light-field">
+                  <span>Default Fee Mode</span>
+                  <select
+                    value={structureForm.defaultPlanType}
+                    onChange={(e) =>
+                      setStructureForm((prev) => ({ ...prev, defaultPlanType: e.target.value }))
+                    }
+                  >
+                    <option value="INSTALLMENTS">4 Installments (Jul–Oct)</option>
+                    <option value="MONTHLY">Monthly (10 Months)</option>
+                    <option value="YEARLY">Yearly / Annual</option>
+                  </select>
+                </label>
+
+                <label className="fees-light-field">
+                  <span>Yearly / Annual Fee (₹)</span>
+                  <input
+                    type="number"
+                    min="0"
+                    value={structureForm.annualAmount}
+                    onChange={(e) =>
+                      setStructureForm((prev) => ({ ...prev, annualAmount: e.target.value }))
+                    }
+                    placeholder="e.g. 35500"
+                  />
+                </label>
+
+                <label className="fees-light-field">
+                  <span>Monthly Tuition (10m, ₹)</span>
+                  <input
+                    type="number"
+                    min="0"
+                    value={structureForm.monthlyAmount}
+                    onChange={(e) =>
+                      setStructureForm((prev) => ({ ...prev, monthlyAmount: e.target.value }))
+                    }
+                    placeholder="e.g. 3550"
+                  />
+                </label>
               </div>
-            )}
-          </form>
-        </section>
+
+              <div className="erp-filter-bar">
+                <label className="fees-light-field">
+                  <span>1st Installment (July, ₹)</span>
+                  <input
+                    type="number"
+                    min="0"
+                    value={structureForm.installment1}
+                    onChange={(e) =>
+                      setStructureForm((prev) => ({ ...prev, installment1: e.target.value }))
+                    }
+                    placeholder="e.g. 13000"
+                  />
+                </label>
+                <label className="fees-light-field">
+                  <span>2nd Installment (Aug, ₹)</span>
+                  <input
+                    type="number"
+                    min="0"
+                    value={structureForm.installment2}
+                    onChange={(e) =>
+                      setStructureForm((prev) => ({ ...prev, installment2: e.target.value }))
+                    }
+                    placeholder="e.g. 7500"
+                  />
+                </label>
+                <label className="fees-light-field">
+                  <span>3rd Installment (Sep, ₹)</span>
+                  <input
+                    type="number"
+                    min="0"
+                    value={structureForm.installment3}
+                    onChange={(e) =>
+                      setStructureForm((prev) => ({ ...prev, installment3: e.target.value }))
+                    }
+                    placeholder="e.g. 7500"
+                  />
+                </label>
+                <label className="fees-light-field">
+                  <span>4th Installment (Oct, ₹)</span>
+                  <input
+                    type="number"
+                    min="0"
+                    value={structureForm.installment4}
+                    onChange={(e) =>
+                      setStructureForm((prev) => ({ ...prev, installment4: e.target.value }))
+                    }
+                    placeholder="e.g. 7500"
+                  />
+                </label>
+                <label className="fees-light-field">
+                  <span>Late Fee / Day (₹)</span>
+                  <input
+                    type="number"
+                    min="0"
+                    value={structureForm.lateFeePerDay}
+                    onChange={(e) =>
+                      setStructureForm((prev) => ({ ...prev, lateFeePerDay: e.target.value }))
+                    }
+                  />
+                </label>
+              </div>
+
+              <div>
+                <strong style={{ fontSize: 13, color: "#334155", display: "block", marginBottom: 8 }}>
+                  Include Additional Fee Heads:
+                </strong>
+                <div className="erp-checkbox-grid">
+                  {heads.map((h) => (
+                    <label key={h._id} className="collect-check-label">
+                      <input
+                        type="checkbox"
+                        checked={structureForm.selectedHeadIds.includes(h._id)}
+                        onChange={() =>
+                          setStructureForm((prev) => ({
+                            ...prev,
+                            selectedHeadIds: prev.selectedHeadIds.includes(h._id)
+                              ? prev.selectedHeadIds.filter((id) => id !== h._id)
+                              : [...prev.selectedHeadIds, h._id],
+                          }))
+                        }
+                      />
+                      <span>
+                        {h.title} (₹{h.payload?.amount || 0})
+                      </span>
+                    </label>
+                  ))}
+                  {heads.length === 0 && (
+                    <span className="erp-muted-tag">
+                      Add heads in the &quot;Fees Head&quot; tab to attach Exam/Other heads automatically.
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {canManage && (
+                <div>
+                  <button type="submit" className="fees-purple-btn" disabled={busy}>
+                    <Save size={14} /> {busy ? "Saving..." : "Save Structure & Sync Class"}
+                  </button>
+                </div>
+              )}
+            </form>
+          </section>
+
+          <section className="fees-results-card">
+            <div className="erp-card-head" style={{ marginBottom: 10 }}>
+              <h3>School Fee Schedule Master (Monthly, Yearly &amp; All 4 Installments)</h3>
+            </div>
+            <div className="responsive-table">
+              <table className="fees-purple-table">
+                <thead>
+                  <tr>
+                    <th>School</th>
+                    <th>Class</th>
+                    <th>Default Mode</th>
+                    <th>Yearly</th>
+                    <th>Monthly (10m)</th>
+                    <th>1st Inst (Jul)</th>
+                    <th>2nd Inst (Aug)</th>
+                    <th>3rd Inst (Sep)</th>
+                    <th>4th Inst (Oct)</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {classStructures.map((row) => (
+                    <tr key={row.className}>
+                      <td>{row.schoolLabel}</td>
+                      <td><strong>{row.className}</strong></td>
+                      <td>
+                        <span className="status-badge neutral">{row.defaultPlanType}</span>
+                      </td>
+                      <td>{formatCurrency(row.annualAmount)}</td>
+                      <td>{formatCurrency(row.monthlyAmount)}</td>
+                      <td>{formatCurrency(row.installments?.[0] || 0)}</td>
+                      <td>{formatCurrency(row.installments?.[1] || 0)}</td>
+                      <td>{formatCurrency(row.installments?.[2] || 0)}</td>
+                      <td>{formatCurrency(row.installments?.[3] || 0)}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="fees-collect-link"
+                          onClick={() => loadClassStructureIntoForm(row.className)}
+                        >
+                          Edit
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
       )}
 
       {activeTab === "custom" && (

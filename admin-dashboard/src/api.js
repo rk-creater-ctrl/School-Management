@@ -182,6 +182,12 @@ export const attendanceAPI = {
 };
 
 export const feesAPI = {
+  // class-wise pre-configured structures (Monthly, Yearly, 4 Installments)
+  getStructures: () => api.get("/fees/structures"),
+  saveStructure: (data) => api.put("/fees/structures", data),
+  initializeAll: (data) => api.post("/fees/initialize-all", data),
+  switchPlan: (feeId, planType) => api.patch(`/fees/${feeId}/switch-plan`, { planType }),
+
   // list all plans
   getAll: () => api.get("/fees"),
 
