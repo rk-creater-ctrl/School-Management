@@ -422,6 +422,7 @@ option {
   scrollbar-color: rgba(56, 189, 248, 0.6) rgba(15, 23, 42, 0.55);
 }
 .topbar {
+  flex: 0 0 auto;
   min-height: 76px;
   padding: 18px 28px;
   display: flex;
@@ -433,7 +434,7 @@ option {
   backdrop-filter: blur(18px);
   position: sticky;
   top: 0;
-  z-index: 5;
+  z-index: 20;
 }
 .theme-light .topbar { background: rgba(255,255,255,.52); }
 .topbar h1 { margin: 2px 0 0; font-size: clamp(24px, 2.4vw, 34px); letter-spacing: 0; }
@@ -4648,19 +4649,51 @@ td { color: var(--text); }
   .sidebar.collapsed { width: min(300px, 86vw); }
   .sidebar.open { transform: translateX(0); }
   .topbar {
-    min-height: 66px;
-    padding: 12px 14px 12px 62px;
+    min-height: 62px;
+    padding: 10px 12px 10px 62px;
     align-items: center;
     flex-direction: row;
-    flex-wrap: wrap;
-    gap: 10px;
+    flex-wrap: nowrap;
+    gap: 8px;
   }
-  .topbar h1 { font-size: clamp(20px, 5vw, 26px) !important; }
-  .topbar-actions { width: auto; margin-left: auto; flex-wrap: wrap; gap: 8px; }
-  .user-chip { padding: 5px 8px; }
-  .user-chip-button { min-height: 38px; gap: 6px; }
-  .user-chip-text span { font-size: 13px; max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .user-chip-text small { display: none; }
+  .topbar > div:first-child {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  .topbar h1 {
+    font-size: clamp(17px, 4.6vw, 22px) !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .topbar-actions {
+    flex: 0 0 auto;
+    width: auto;
+    margin-left: auto;
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .topbar-actions .icon-button {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+  }
+  .topbar .user-chip,
+  .topbar .user-chip.user-chip-button {
+    width: 38px;
+    height: 38px;
+    min-height: 38px;
+    padding: 0;
+    justify-content: center;
+    gap: 0;
+  }
+  .topbar .user-chip .user-chip-avatar {
+    width: 28px;
+    height: 28px;
+  }
+  .topbar .user-chip .user-chip-text {
+    display: none !important;
+  }
   .content-panel { padding: 14px; min-width: 0; }
   .hero-panel, .module-hero { padding: 16px; gap: 12px; }
   .hero-panel h2, .module-hero h2 { font-size: clamp(22px, 6vw, 30px); }
@@ -4735,7 +4768,7 @@ td { color: var(--text); }
 @media (max-width: 480px) {
   .content-panel { padding: 10px; }
   .topbar { padding: 10px 10px 10px 58px; }
-  .user-chip-text { display: none; }
+  .topbar .user-chip .user-chip-text { display: none !important; }
   .result-student-strip { grid-template-columns: 1fr; }
   .exam-subject-row,
   .exam-subject-row.exam-subject-row-6 { grid-template-columns: 1fr; }
@@ -7220,14 +7253,69 @@ td { color: var(--text); }
 }
 
 @media (max-width: 780px) {
+  .dashboard-grid.pro-dashboard {
+    gap: 12px;
+  }
   .dashboard-kpi-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .dashboard-stat-card {
+    padding: 11px 12px;
+    gap: 6px;
+    border-left-width: 3px !important;
+  }
+  .dashboard-stat-top {
+    gap: 6px;
+  }
+  .dashboard-stat-top .metric-icon {
+    width: 28px;
+    height: 28px;
+  }
+  .dashboard-stat-top .metric-icon svg {
+    width: 14px;
+    height: 14px;
+  }
+  .dashboard-stat-label {
+    font-size: 11px !important;
+    line-height: 1.25;
+  }
+  .dashboard-stat-value {
+    font-size: 17px !important;
+    margin-top: 3px !important;
+    white-space: nowrap;
+  }
+  .dashboard-stat-delta {
+    font-size: 10.5px;
+    line-height: 1.3;
   }
   .dashboard-ops-strip {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .dashboard-ops-item {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--line);
+    border-right: 1px solid var(--line);
+  }
+  .dashboard-ops-item:nth-child(2n) {
     border-right: 0;
+  }
+  .dashboard-ops-item:nth-last-child(-n+2) {
+    border-bottom: 0;
+  }
+  .dashboard-ops-head {
+    font-size: 11px;
+  }
+  .dashboard-ops-item strong {
+    font-size: 16px;
+  }
+  .dashboard-ops-item small {
+    font-size: 10.5px;
+    line-height: 1.25;
+  }
+  .dashboard-report-card,
+  .dashboard-today-card {
+    padding: 14px;
   }
   .dashboard-today-card,
   .dashboard-chart-half {
