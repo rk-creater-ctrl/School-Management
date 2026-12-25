@@ -983,6 +983,7 @@ router.patch("/:feeId/exemptions", authorize(...FEE_MANAGE_ROLES), async (req, r
         if (!month) continue;
         if (concessionAmount !== undefined && concessionAmount !== "") {
           month.concessionAmount = Math.min(normalizeMoney(month.amount), normalizeMoney(concessionAmount));
+          month.concessionDate = new Date();
         }
         if (includeLateFees !== undefined) {
           month.includeLateFees = normalizeBoolean(includeLateFees, true);
@@ -990,6 +991,7 @@ router.patch("/:feeId/exemptions", authorize(...FEE_MANAGE_ROLES), async (req, r
       } else if (item.mode === "ONE_TIME") {
         if (concessionAmount !== undefined && concessionAmount !== "") {
           item.concessionAmount = Math.min(normalizeMoney(item.amount), normalizeMoney(concessionAmount));
+          item.concessionDate = new Date();
         }
         if (includeLateFees !== undefined) {
           item.includeLateFees = normalizeBoolean(includeLateFees, true);

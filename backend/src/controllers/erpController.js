@@ -5,7 +5,9 @@ const Student = require('../models/Student');
 const User = require('../models/User');
 const TeacherProfile = require('../models/TeacherProfile');
 const Fee = require('../models/Fee');
+const TransportFee = require('../models/TransportFee');
 const Attendance = require('../models/Attendance');
+const WebsiteLead = require('../models/WebsiteLead');
 const { writeActivity } = require('../utils/audit');
 const { filterStudentsForUser, getRole, hasAnyRole, hasPermission } = require('../utils/accessScope');
 
@@ -154,13 +156,39 @@ function addTeacherCountToModules(moduleCounts, teacherCount) {
   return modules;
 }
 
+function toLocalDateKey(value) {
+  if (!value) return '';
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value.trim())) {
+    return value.trim();
+  }
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
+}
+
 exports.analytics = async (req, res) => {
   try {
     const familyRole = isFamilyRole(req.user);
-    const [allStudents, teachers, allFees, allAttendance, activities, notifications, moduleCounts, expenseRecords, websiteLeadRecords] = await Promise.all([
+    const [
+      allStudents,
+      teachers,
+      allFees,
+      allTransportFees,
+      allAttendance,
+      activities,
+      notifications,
+      moduleCounts,
+      expenseRecords,
+      admissionRecords,
+      websiteLeads,
+      staffAttendanceRecords,
+      receptionRecords,
+      schoolSettingsRecords,
+    ] = await Promise.all([
       Student.find(scopedQuery(req.user)).lean(),
       User.countDocuments(scopedQuery(req.user, { role: 'teacher' })),
       Fee.find(scopedQuery(req.user)).lean(),
+      TransportFee.find(scopedQuery(req.user)).lean(),
       Attendance.find(scopedQuery(req.user)).select('student studentId admissionNo date status').lean(),
       ActivityLog.find(scopedQuery(req.user)).sort({ createdAt: -1 }).limit(10).lean(),
       Notification.find(scopedQuery(req.user)).sort({ createdAt: -1 }).limit(10).lean(),
@@ -170,11 +198,16 @@ exports.analytics = async (req, res) => {
       ]),
       ModuleRecord.find({ module: 'expenses' }).lean(),
       ModuleRecord.find({ module: 'admissions' }).lean(),
+      familyRole ? Promise.resolve([]) : WebsiteLead.find().select('status formType createdAt').lean(),
+      familyRole ? Promise.resolve([]) : ModuleRecord.find({ module: 'staffAttendance' }).lean(),
+      familyRole ? Promise.resolve([]) : ModuleRecord.find({ module: 'reception' }).lean(),
+      ModuleRecord.find({ module: 'schoolSettings' }).limit(1).lean(),
     ]);
     const visibleStudents = filterStudentsForUser(allStudents, req.user);
     const visibleStudentIds = new Set(visibleStudents.map((student) => String(student._id || student.id)));
     const visibleAdmissionNos = new Set(visibleStudents.map((student) => String(student.admissionNo || '').trim().toLowerCase()).filter(Boolean));
     const fees = familyRole ? filterRecordsByStudents(allFees, visibleStudentIds, visibleAdmissionNos) : allFees;
+    const transportFees = familyRole ? filterRecordsByStudents(allTransportFees, visibleStudentIds, visibleAdmissionNos) : allTransportFees;
     const attendance = familyRole ? filterRecordsByStudents(allAttendance, visibleStudentIds, visibleAdmissionNos) : allAttendance;
     const safeActivities = familyRole ? [] : activities;
     const safeNotifications = familyRole ? [] : notifications;
@@ -182,8 +215,12 @@ exports.analytics = async (req, res) => {
     const teacherCount = familyRole ? 0 : teachers;
 
     const now = new Date();
-    const todayKey = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    const requestedToday = typeof req.query.today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.today.trim())
+      ? req.query.today.trim()
+      : '';
+    const todayKey = requestedToday || toLocalDateKey(now);
     const monthPrefix = todayKey.slice(0, 7);
+    const todayMonthDay = todayKey.slice(5, 10);
 
     let todayCollection = 0;
     let todayReceiptsCount = 0;
@@ -196,9 +233,8 @@ exports.analytics = async (req, res) => {
         for (const pay of payments) {
           const amt = Number(pay.amount || 0);
           if (!amt || !pay.paidDate) continue;
-          const d = new Date(pay.paidDate);
-          if (Number.isNaN(d.getTime())) continue;
-          const localKey = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+          const localKey = toLocalDateKey(pay.paidDate);
+          if (!localKey) continue;
           if (localKey === todayKey) {
             todayCollection += amt;
             if (pay.receiptNo) todayReceiptSet.add(pay.receiptNo);
@@ -210,9 +246,8 @@ exports.analytics = async (req, res) => {
         }
       } else if (entry?.status === 'Paid' && entry?.paidDate) {
         const amt = Number(entry.amountPaid || entry.amount || 0);
-        const d = new Date(entry.paidDate);
-        if (!Number.isNaN(d.getTime()) && amt > 0) {
-          const localKey = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+        const localKey = toLocalDateKey(entry.paidDate);
+        if (localKey && amt > 0) {
           if (localKey === todayKey) {
             todayCollection += amt;
             todayReceiptsCount += 1;
@@ -234,14 +269,85 @@ exports.analytics = async (req, res) => {
       }
     }
 
+    for (const tf of transportFees) {
+      for (const m of tf.months || []) {
+        if (m.status === 'Paid' && m.paidDate) {
+          const amt = Number(m.amount || 0) + Number(m.lateFeePaidAmount || 0);
+          const localKey = toLocalDateKey(m.paidDate);
+          if (localKey && amt > 0) {
+            if (localKey === todayKey) {
+              todayCollection += amt;
+              todayReceiptsCount += 1;
+            }
+            if (localKey.startsWith(monthPrefix)) {
+              currentMonthCollection += amt;
+            }
+          }
+        }
+      }
+    }
+
     const totalExpenses = (familyRole ? [] : expenseRecords)
       .filter((rec) => !rec.payload?.entryType || rec.payload?.entryType === 'expense')
       .reduce((sum, rec) => sum + Number(rec.payload?.amount || 0), 0);
 
-    const activeStudentsCount = visibleStudents.filter(
+    const activeStudents = visibleStudents.filter(
       (s) => !['disabled', 'inactive'].includes(String(s.status || '').toLowerCase())
-    ).length;
+    );
+    const activeStudentsCount = activeStudents.length;
     const disabledStudentsCount = Math.max(0, visibleStudents.length - activeStudentsCount);
+
+    const presentStudentIds = new Set();
+    for (const rec of attendance) {
+      if (!['Present', 'HalfDay'].includes(rec.status)) continue;
+      if (toLocalDateKey(rec.date) === todayKey) {
+        const sid = String(rec.student?._id || rec.student || rec.studentId || rec._id || '');
+        if (sid) presentStudentIds.add(sid);
+      }
+    }
+
+    const presentStaffKeys = new Set();
+    for (const rec of staffAttendanceRecords) {
+      const st = String(rec.status || rec.payload?.status || '').toLowerCase();
+      if (!['present', 'halfday'].includes(st)) continue;
+      const dateStr = toLocalDateKey(rec.payload?.date || rec.createdAt);
+      if (dateStr === todayKey) {
+        const key = String(rec.referenceNo || rec.payload?.staffCode || rec.ownerName || rec._id || '');
+        if (key) presentStaffKeys.add(key);
+      }
+    }
+
+    const birthdayStudents = [];
+    for (const student of activeStudents) {
+      const dobKey = toLocalDateKey(student.dob);
+      if (dobKey && dobKey.slice(5, 10) === todayMonthDay) {
+        birthdayStudents.push({
+          id: String(student._id || student.id || ''),
+          name: student.name || 'Student',
+          className: student.className || '',
+          section: student.section || '',
+          admissionNo: student.admissionNo || '',
+        });
+      }
+    }
+
+    const resolvedLeadStatuses = new Set(['admitted', 'converted', 'closed', 'rejected', 'resolved', 'completed']);
+    const pendingLeadsCount = websiteLeads.filter(
+      (lead) => !resolvedLeadStatuses.has(String(lead.status || 'new').toLowerCase())
+    ).length;
+    const pendingAdmissionEnquiries = (familyRole ? [] : admissionRecords).filter((rec) => {
+      const st = String(rec.status || '').toLowerCase();
+      return st === 'pending' || st === 'new' || st === 'open' || st === 'enquiry';
+    }).length;
+
+    const pendingPhoneActions = receptionRecords.filter((rec) => {
+      const st = String(rec.status || '').toLowerCase();
+      return st.includes('pending') || st.includes('follow') || st === 'open' || rec.payload?.followUpPending === true;
+    }).length;
+
+    const settingsPayload = schoolSettingsRecords[0]?.payload || {};
+    const smsBalance = Number(settingsPayload.smsBalance || 0) || 0;
+    const whatsappBalance = Number(settingsPayload.whatsappBalance || 0) || 0;
 
     const feeTotals = fees.reduce(
       (totals, fee) => ({
@@ -281,9 +387,17 @@ exports.analytics = async (req, res) => {
         todayReceiptsCount: todayReceiptSet.size + todayReceiptsCount,
         currentMonthCollection,
         totalExpenses,
-        admissionsCount: familyRole ? 0 : websiteLeadRecords.length,
+        admissionsCount: familyRole ? 0 : websiteLeads.length + admissionRecords.length,
+        studentPresentToday: presentStudentIds.size,
+        staffPresentToday: presentStaffKeys.size,
+        studentBirthdaysCount: birthdayStudents.length,
+        smsBalance,
+        whatsappBalance,
+        pendingEnquiryCount: pendingLeadsCount + pendingAdmissionEnquiries,
+        pendingPhoneActions,
         ...feeTotals,
       },
+      birthdayStudents,
       charts: {
         attendance: attendanceByMonth,
         revenue: revenueByMonth,

@@ -38,7 +38,7 @@ export const authAPI = {
 };
 
 export const erpAPI = {
-  analytics: () => api.get("/erp/analytics"),
+  analytics: (params) => api.get("/erp/analytics", { params }),
   auditLogs: (params) => api.get("/erp/audit-logs", { params }),
   list: (module) => api.get(`/erp/${module}`),
   create: (module, data) => api.post(`/erp/${module}`, data),
