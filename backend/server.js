@@ -32,7 +32,11 @@ const app = express();
 // Trust reverse proxy headers from Cloudflare and Render load balancers
 app.set("trust proxy", true);
 
-app.use(helmet());
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+  })
+);
 
 const defaultCorsOrigins = [
   "http://localhost:3000",
