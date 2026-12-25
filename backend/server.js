@@ -47,6 +47,8 @@ const defaultCorsOrigins = [
   "http://127.0.0.1:4173",
   "https://toddlerlearner.com",
   "https://www.toddlerlearner.com",
+  "https://management.toddlerlearner.com",
+  "https://www.management.toddlerlearner.com",
   "https://savvymotherschool.github.io",
   "https://school-management-nine-mu.vercel.app",
 ];
