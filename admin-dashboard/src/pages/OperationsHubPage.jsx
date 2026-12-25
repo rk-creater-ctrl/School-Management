@@ -474,7 +474,7 @@ function OperationsHubPage({ mode = "erp" }) {
           <h2 style={{ margin: 0, color: "#f9fafb" }}>{activeConfig.title}</h2>
         </div>
         {activeConfig.amountLabel && (
-          <div style={{ color: "#fde047", fontWeight: 700, fontSize: 15 }}>
+          <div style={{ color: "#0f2744", fontWeight: 700, fontSize: 15 }}>
             Total: {formatCurrency(totalAmount)}
           </div>
         )}

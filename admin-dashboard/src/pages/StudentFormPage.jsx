@@ -221,7 +221,7 @@ function StudentFormPage() {
   if (loading) {
     return (
       <div>
-        <Link to="/students" style={{ fontSize: 13, color: "#530d84", fontWeight: 600 }}>
+        <Link to="/students" style={{ fontSize: 13, color: "#1d4ed8", fontWeight: 600 }}>
           ← Back to students
         </Link>
         <div
@@ -241,7 +241,7 @@ function StudentFormPage() {
   return (
     <>
       <div style={{ marginBottom: 16 }}>
-        <Link to="/students" style={{ fontSize: 13, color: "#530d84", fontWeight: 600 }}>
+        <Link to="/students" style={{ fontSize: 13, color: "#1d4ed8", fontWeight: 600 }}>
           ← Back to students
         </Link>
       </div>

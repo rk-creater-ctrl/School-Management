@@ -306,7 +306,7 @@ function ExpensesManagerPage() {
             </button>
           ))}
         </div>
-        <div style={{ color: "#fde047", fontWeight: 700, fontSize: 14 }}>
+        <div style={{ color: "#0f2744", fontWeight: 700, fontSize: 14 }}>
           Total Expenses: {formatCurrency(totalExpense)}
         </div>
       </div>

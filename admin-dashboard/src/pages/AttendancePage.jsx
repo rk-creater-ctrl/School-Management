@@ -283,7 +283,7 @@ function AttendancePage() {
             }}
           >
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12.5 }}>
-              <thead style={{ background: "#530d84" }}>
+              <thead style={{ background: "#0f2744" }}>
                 <tr>
                   <Th>Admission No</Th>
                   <Th>Student</Th>

@@ -307,14 +307,14 @@ function DashboardPage() {
           value: formatCurrency(feeBreakdown.todayCollection),
           delta: `${feeBreakdown.todayTxns.length} receipts today`,
           icon: IndianRupee,
-          tone: "green",
+          tone: "blue",
         },
         {
           label: "Current Collection (Month)",
           value: formatCurrency(feeBreakdown.currentMonthCollection),
           delta: `Session (${activeYear}): ${formatCurrency(feeBreakdown.currentSessionCollection)}`,
           icon: Calendar,
-          tone: "blue",
+          tone: "green",
         },
         {
           label: "Total Collection",
@@ -322,7 +322,7 @@ function DashboardPage() {
           delta: `${collectionRatePct}% of ${formatCurrency(feeBreakdown.totalExpected)} collected`,
           progress: collectionRatePct,
           icon: CircleDollarSign,
-          tone: "purple",
+          tone: "amber",
         },
         {
           label: "Total Due / Balance",
@@ -342,14 +342,14 @@ function DashboardPage() {
             value: formatCurrency(feeBreakdown.totalExpected),
             delta: "Tuition + Exam + Transport",
             icon: ReceiptText,
-            tone: "blue",
+            tone: "indigo",
           },
           {
             label: "Total Expenses",
             value: formatCurrency(totalExpenses),
             delta: `Net: ${formatCurrency(feeBreakdown.totalCollection - totalExpenses)}`,
             icon: Wallet,
-            tone: "amber",
+            tone: "blue",
           },
         ]
       : []),
@@ -365,7 +365,7 @@ function DashboardPage() {
       value: `${campusHealth}%`,
       delta: `${analytics?.totals?.teachers || 0} teachers • ${analytics?.totals?.admissionsCount || 0} enquiries`,
       icon: CheckCircle2,
-      tone: "amber",
+      tone: "navy",
     },
   ];
 
@@ -414,11 +414,11 @@ function DashboardPage() {
           {financialCards.map((card) => (
             <article className={`metric-card dashboard-stat-card tone-${card.tone}`} key={card.label}>
               <div className="dashboard-stat-top">
+                <div className="metric-icon">{createElement(card.icon, { size: 19 })}</div>
                 <div className="dashboard-stat-copy">
                   <span className="dashboard-stat-label">{card.label}</span>
                   <strong className="dashboard-stat-value">{card.value}</strong>
                 </div>
-                <div className="metric-icon">{createElement(card.icon, { size: 18 })}</div>
               </div>
               {typeof card.progress === "number" && (
                 <div className="dashboard-stat-progress" aria-label={`${card.progress}% collected`}>
@@ -435,14 +435,14 @@ function DashboardPage() {
 
       <section className="dashboard-ops-strip">
         {operationalCards.map((card) => (
-          <div className={`dashboard-ops-item tone-${card.tone}`} key={card.label}>
-            <div className="dashboard-ops-head">
-              <span>{card.label}</span>
-              <span className="dashboard-ops-icon">{createElement(card.icon, { size: 15 })}</span>
+          <article className={`dashboard-ops-item tone-${card.tone}`} key={card.label}>
+            <span className="dashboard-ops-icon">{createElement(card.icon, { size: 18 })}</span>
+            <div className="dashboard-ops-copy">
+              <span className="dashboard-ops-head">{card.label}</span>
+              <strong>{card.value}</strong>
+              <small>{card.delta}</small>
             </div>
-            <strong>{card.value}</strong>
-            <small>{card.delta}</small>
-          </div>
+          </article>
         ))}
       </section>
 

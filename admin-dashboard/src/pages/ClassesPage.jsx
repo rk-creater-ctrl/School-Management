@@ -173,7 +173,7 @@ function ClassesPage() {
             >
               <thead
                 style={{
-                  background: "#530d84",
+                  background: "#0f2744",
                 }}
               >
                 <tr>
