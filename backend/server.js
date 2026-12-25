@@ -29,7 +29,7 @@ const websiteLeadsRoutes = require("./src/routes/websiteLeads");
 
 const app = express();
 
-// Trust reverse proxy headers from Cloudflare and Render load balancers
+// Trust reverse proxy headers from Cloudflare, Vercel, and Render load balancers
 app.set("trust proxy", true);
 
 app.use(
@@ -70,7 +70,11 @@ app.use(cors((req, callback) => {
       allowedHeaders: ["Content-Type", "Authorization", "Accept"],
     });
   }
-  if (!origin || corsOrigins.includes(origin)) {
+  if (
+    !origin ||
+    corsOrigins.includes(origin) ||
+    /^https:\/\/school-management-[a-z0-9-]+-rk-creater-ctrls-projects\.vercel\.app$/.test(origin)
+  ) {
     return callback(null, { origin: true, credentials: true });
   }
   return callback(null, { origin: false });
@@ -159,4 +163,8 @@ async function startServer() {
   });
 }
 
-startServer();
+if (!process.env.VERCEL && require.main === module) {
+  startServer();
+}
+
+module.exports = app;

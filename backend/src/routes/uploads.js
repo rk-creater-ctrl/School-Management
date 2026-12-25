@@ -1,5 +1,6 @@
 const express = require('express');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const multer = require('multer');
@@ -8,17 +9,24 @@ const { authorize } = require('../middleware/auth');
 const { isR2Configured, uploadToR2, getObjectFromR2 } = require('../services/r2Storage');
 
 const router = express.Router();
-const localUploadDir = path.join(__dirname, '..', '..', 'uploads', 'images');
+const legacyLocalUploadDir = path.join(__dirname, '..', '..', 'uploads', 'images');
+const localUploadDir = process.env.VERCEL
+  ? path.join(os.tmpdir(), 'uploads', 'images')
+  : legacyLocalUploadDir;
 const allowedMimeTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 const allowedExtensions = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif']);
 
 // Ensure local directory exists for legacy storage fallback
-fs.mkdirSync(localUploadDir, { recursive: true });
+try {
+  fs.mkdirSync(localUploadDir, { recursive: true });
+} catch (err) {
+  console.warn('Unable to initialize local upload directory:', err.message);
+}
 
 // Multer memory storage (keeps buffer in memory for R2 streaming)
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024 }, // 5 MiB limit
+  limits: { fileSize: 4 * 1024 * 1024 }, // 4 MiB limit (within Vercel Functions 4.5 MB cap)
   fileFilter: (req, file, cb) => {
     const extension = path.extname(file.originalname || '').toLowerCase();
     if (!allowedMimeTypes.has(file.mimetype) || !allowedExtensions.has(extension)) {
@@ -91,6 +99,7 @@ async function handleImageUpload(req, res) {
         });
       } else {
         // Fallback to local disk if R2 is not configured
+        await fs.promises.mkdir(localUploadDir, { recursive: true });
         const localPath = path.join(localUploadDir, filename);
         await fs.promises.writeFile(localPath, req.file.buffer);
       }
@@ -119,10 +128,16 @@ async function serveImage(req, res) {
     return res.status(400).json({ error: 'Invalid file name' });
   }
 
-  // 1. Check local disk first (for legacy files)
+  // 1. Check local disk first (for legacy or tmp files)
   const localPath = path.join(localUploadDir, filename);
   if (fs.existsSync(localPath)) {
     return res.sendFile(localPath);
+  }
+  if (legacyLocalUploadDir !== localUploadDir) {
+    const legacyPath = path.join(legacyLocalUploadDir, filename);
+    if (fs.existsSync(legacyPath)) {
+      return res.sendFile(legacyPath);
+    }
   }
 
   // 2. Fetch from Cloudflare R2
