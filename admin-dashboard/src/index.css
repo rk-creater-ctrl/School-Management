@@ -492,6 +492,15 @@ option {
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 18px;
 }
+.dashboard-grid > *,
+.workspace-grid > *,
+.collect-fee-shell > *,
+.erp-tools-shell > *,
+.erp-stack > *,
+.fees-page-shell > * {
+  min-width: 0;
+  max-width: 100%;
+}
 .hero-panel, .module-hero {
   grid-column: 1 / -1;
   padding: 28px;
@@ -1702,10 +1711,20 @@ option {
   min-height: 38px;
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
+  max-width: 100%;
   color: #0f172a;
   font-size: 13px;
   font-weight: 800;
+}
+.collect-session-head .receipt-orientation-toggle {
+  color: #ffffff;
+}
+.collect-session-head .receipt-orientation-toggle button.active {
+  background: #fbbf24;
+  border-color: #fbbf24;
+  color: #0b1f44;
 }
 .receipt-orientation-toggle button {
   min-height: 34px;
@@ -4549,7 +4568,13 @@ option {
 .workflow-list { display: grid; gap: 10px; }
 .workflow-step { display: flex; align-items: center; gap: 11px; padding: 11px; border: 1px solid var(--line); border-radius: 8px; }
 .workflow-step span { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: rgba(56,189,248,.16); color: var(--brand); font-weight: 800; }
-.responsive-table { overflow: auto; }
+.responsive-table {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: visible;
+  -webkit-overflow-scrolling: touch;
+}
 table { width: 100%; border-collapse: collapse; min-width: 680px; font-size: 14px; }
 th, td { text-align: left; padding: 14px 13px; border-bottom: 1px solid var(--line); }
 th { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .06em; }
@@ -7297,6 +7322,76 @@ td { color: var(--text); }
 }
 
 @media (max-width: 780px) {
+  html,
+  body,
+  #root {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+  .main-frame {
+    scrollbar-gutter: auto;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+  .content-panel {
+    width: 100%;
+    max-width: 100%;
+    padding: 12px;
+    min-width: 0;
+  }
+  .section-heading,
+  .table-toolbar,
+  .fees-page-top,
+  .collect-fee-topbar,
+  .student-view-bar,
+  .fees-results-toolbar {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .section-heading h3 {
+    font-size: 17px !important;
+  }
+  .app-shell header h1 {
+    font-size: clamp(17px, 4.8vw, 22px) !important;
+  }
+  .app-shell header p {
+    font-size: 13.5px !important;
+  }
+  .app-shell button,
+  .app-shell input,
+  .app-shell select,
+  .app-shell textarea {
+    font-size: 14px;
+  }
+  .fees-table-filter,
+  .student-export-tools .fees-table-filter,
+  .fees-results-toolbar .fees-table-filter,
+  .erp-bulk-action-bar input {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .erp-tools-tabs {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 4px;
+  }
+  .erp-tool-tab {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+  .receipt-modal {
+    overflow-x: auto;
+  }
+  .receipt-a4-page,
+  .receipt-a4-page.portrait {
+    min-width: 640px;
+  }
   .dashboard-grid.pro-dashboard {
     gap: 12px;
   }
@@ -7306,16 +7401,16 @@ td { color: var(--text); }
     gap: 10px;
   }
   .dashboard-stat-card {
-    padding: 11px 12px;
+    padding: 10px 10px;
     gap: 6px;
     border-left-width: 3px !important;
   }
   .dashboard-stat-top {
-    gap: 8px;
+    gap: 7px;
   }
   .dashboard-stat-top .metric-icon {
-    width: 30px;
-    height: 30px;
+    width: 28px;
+    height: 28px;
   }
   .dashboard-stat-top .metric-icon svg {
     width: 14px;
@@ -7323,43 +7418,49 @@ td { color: var(--text); }
   }
   .dashboard-stat-label {
     font-size: 11px !important;
-    line-height: 1.25;
+    line-height: 1.2;
   }
   .dashboard-stat-value {
-    font-size: 16.5px !important;
+    font-size: clamp(14px, 4.1vw, 17px) !important;
     margin-top: 2px !important;
-    white-space: nowrap;
+    white-space: normal;
+    word-break: break-word;
   }
   .dashboard-stat-delta {
-    font-size: 10.5px;
-    line-height: 1.3;
+    font-size: 10px;
+    line-height: 1.25;
   }
   .dashboard-ops-item {
-    padding: 10px 11px;
-    gap: 8px;
+    padding: 10px 10px;
+    gap: 7px;
     align-items: flex-start;
   }
   .dashboard-ops-icon {
-    width: 28px;
-    height: 28px;
+    width: 26px;
+    height: 26px;
   }
   .dashboard-ops-icon svg {
-    width: 14px;
-    height: 14px;
+    width: 13px;
+    height: 13px;
   }
   .dashboard-ops-head {
     font-size: 11px;
   }
   .dashboard-ops-copy strong {
-    font-size: 16px;
+    font-size: clamp(14px, 3.9vw, 16px);
   }
   .dashboard-ops-copy small {
     font-size: 10px;
     line-height: 1.25;
   }
   .dashboard-report-card,
-  .dashboard-today-card {
-    padding: 14px;
+  .dashboard-today-card,
+  .chart-card,
+  .activity-panel {
+    padding: 12px;
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
   }
   .dashboard-today-card,
   .dashboard-chart-half {
@@ -7373,6 +7474,13 @@ td { color: var(--text); }
     grid-template-columns: 1fr;
   }
   .student-details-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 360px) {
+  .dashboard-kpi-grid,
+  .dashboard-ops-strip {
     grid-template-columns: 1fr;
   }
 }
