@@ -450,7 +450,8 @@ exports.listRecords = async (req, res) => {
       ...(req.query.status ? { status: req.query.status } : {}),
     };
 
-    const records = await ModuleRecord.find(query).sort({ createdAt: -1 }).limit(Number(req.query.limit) || 100).lean();
+    const limit = Math.min(Math.max(Number(req.query.limit) || 100, 1), 500);
+    const records = await ModuleRecord.find(query).sort({ createdAt: -1 }).limit(limit).lean();
     if (module === 'staff') {
       const teacherRecords = await getTeacherStaffRecords();
       return res.json([...teacherRecords, ...records]);
@@ -468,10 +469,11 @@ exports.createRecord = async (req, res) => {
     if (!canAccess(req.user, module)) return res.status(403).json({ error: 'Access denied' });
     if (!canWrite(req.user, module)) return res.status(403).json({ error: 'You do not have permission to edit this module' });
 
+    const { _id, id: _ignoredId, createdBy, updatedBy, module: _ignoredModule, ...safeBody } = req.body || {};
     const record = await ModuleRecord.create({
-      ...req.body,
+      ...safeBody,
       module,
-      referenceNo: req.body.referenceNo || `${module.toUpperCase()}-${Date.now()}`,
+      referenceNo: safeBody.referenceNo || `${module.toUpperCase()}-${Date.now()}`,
       createdBy: req.user._id,
       updatedBy: req.user._id,
     });
@@ -489,9 +491,10 @@ exports.updateRecord = async (req, res) => {
     if (!canAccess(req.user, module)) return res.status(403).json({ error: 'Access denied' });
     if (!canWrite(req.user, module)) return res.status(403).json({ error: 'Only superadmin can edit this module' });
 
+    const { _id, id: _ignoredId, createdBy, updatedBy, module: _ignoredModule, ...safeUpdates } = req.body || {};
     const record = await ModuleRecord.findOneAndUpdate(
       { _id: id, module },
-      { ...req.body, updatedBy: req.user._id },
+      { ...safeUpdates, updatedBy: req.user._id },
       { new: true, runValidators: true }
     );
     if (!record) return res.status(404).json({ error: 'Record not found' });

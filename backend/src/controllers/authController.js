@@ -216,6 +216,22 @@ exports.updateMe = async (req, res) => {
   }
 };
 
+const FORGOT_PASSWORD_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
+
+function getRemainingForgotCooldown(user) {
+  const candidates = [user?.lastForgotPasswordAt, user?.lastPasswordResetAt]
+    .map((d) => (d ? new Date(d).getTime() : 0))
+    .filter((t) => Number.isFinite(t) && t > 0);
+  if (!candidates.length) return null;
+
+  const latest = Math.max(...candidates);
+  const nextAllowedMs = latest + FORGOT_PASSWORD_COOLDOWN_MS;
+  if (Date.now() < nextAllowedMs) {
+    return new Date(nextAllowedMs);
+  }
+  return null;
+}
+
 exports.forgotPassword = async (req, res) => {
   try {
     const normalizedPhone = normalizeIndianPhone(req.body.phone);
@@ -227,6 +243,21 @@ exports.forgotPassword = async (req, res) => {
     if (!user) {
       return res.json({
         message: 'If an active account is registered with this mobile number, an OTP has been sent.',
+      });
+    }
+
+    const nextAllowedDate = getRemainingForgotCooldown(user);
+    if (nextAllowedDate) {
+      const formattedDate = nextAllowedDate.toLocaleString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      return res.status(429).json({
+        error: `Forgot password can only be used once every 7 days. Next reset allowed after ${formattedDate}, or contact your administrator.`,
       });
     }
 
@@ -248,6 +279,9 @@ exports.forgotPassword = async (req, res) => {
         error: smsError.message || 'Unable to send OTP SMS. Please try again later.',
       });
     }
+
+    user.lastForgotPasswordAt = new Date();
+    await user.save();
 
     res.json({
       message: `OTP sent to ******${normalizedPhone.slice(-4)}. Valid for 10 minutes.`,
@@ -327,12 +361,21 @@ exports.resetPassword = async (req, res) => {
       return res.status(400).json({ error: 'Invalid or expired OTP' });
     }
 
+    if (
+      user.lastPasswordResetAt &&
+      Date.now() - new Date(user.lastPasswordResetAt).getTime() < FORGOT_PASSWORD_COOLDOWN_MS
+    ) {
+      return res.status(429).json({
+        error: 'Password reset via OTP can only be completed once every 7 days.',
+      });
+    }
+
     if ((user.otpAttempts || 0) >= 5) {
       user.otpHash = null;
       user.otpExpiresAt = null;
       user.otpAttempts = 0;
       await user.save();
-      return res.status(429).json({ error: 'Too many failed attempts. Please request a new OTP.' });
+      return res.status(429).json({ error: 'Too many failed attempts. Please try again after cooldown.' });
     }
 
     const isValid = await bcrypt.compare(otp, user.otpHash);
@@ -343,11 +386,13 @@ exports.resetPassword = async (req, res) => {
       return res.status(400).json({
         error: remaining > 0
           ? `Invalid OTP. ${remaining} attempt(s) remaining.`
-          : 'Too many failed attempts. Please request a new OTP.',
+          : 'Too many failed attempts. OTP locked.',
       });
     }
 
     user.password = newPassword;
+    user.passwordChangedAt = new Date();
+    user.lastPasswordResetAt = new Date();
     user.otpHash = null;
     user.otpExpiresAt = null;
     user.otpAttempts = 0;
@@ -442,6 +487,32 @@ exports.createUser = async (req, res) => {
 exports.updateUser = async (req, res) => {
   try {
     const { password, updates = {} } = req.body;
+    const isSuperadmin = req.user.role === 'superadmin';
+
+    const user = await User.findById(req.params.id).select('+password');
+    if (!user) return res.status(404).json({ error: 'User not found' });
+
+    if (!isSuperadmin) {
+      if (!['student', 'teacher'].includes(user.role)) {
+        return res.status(403).json({ error: 'Admin can edit student and teacher accounts only' });
+      }
+      if (updates.role !== undefined && !['student', 'teacher'].includes(String(updates.role).toLowerCase())) {
+        return res.status(403).json({ error: 'Admin can assign student and teacher roles only' });
+      }
+      if (updates.permissions !== undefined || updates.permissionMode !== undefined) {
+        return res.status(403).json({ error: 'Only superadmin can modify custom permissions' });
+      }
+    }
+
+    if (String(req.user._id) === String(user._id)) {
+      if (updates.role !== undefined && String(updates.role).toLowerCase() !== user.role) {
+        return res.status(400).json({ error: 'You cannot change your own role' });
+      }
+      if (updates.status !== undefined && String(updates.status).toLowerCase() !== 'active') {
+        return res.status(400).json({ error: 'You cannot deactivate your own account' });
+      }
+    }
+
     if (updates.password) {
       if (!password) return res.status(400).json({ error: 'Superadmin password is required to change a user password' });
 
@@ -450,9 +521,6 @@ exports.updateUser = async (req, res) => {
         return res.status(403).json({ error: 'Invalid superadmin password' });
       }
     }
-
-    const user = await User.findById(req.params.id).select('+password');
-    if (!user) return res.status(404).json({ error: 'User not found' });
 
     const allowed = [
       'name',
@@ -465,8 +533,7 @@ exports.updateUser = async (req, res) => {
       'linkedStudentId',
       'studentAdmissionNo',
       'linkedStudentAdmissionNo',
-      'permissions',
-      'permissionMode',
+      ...(isSuperadmin ? ['permissions', 'permissionMode'] : []),
       'profilePhotoUrl',
       'campus',
       'academicYear',
@@ -485,6 +552,7 @@ exports.updateUser = async (req, res) => {
 
     if (updates.password) {
       user.password = updates.password;
+      user.passwordChangedAt = new Date();
     }
 
     const dupError = await checkDuplicateAccount({
@@ -601,6 +669,7 @@ exports.reviewPasswordChangeRequest = async (req, res) => {
 
     if (nextStatus === 'approved') {
       user.password = request.requestedPasswordHash;
+      user.passwordChangedAt = new Date();
       await user.save();
     }
 
@@ -618,12 +687,20 @@ exports.reviewPasswordChangeRequest = async (req, res) => {
 
 exports.deleteUser = async (req, res) => {
   try {
+    if (req.user.role !== 'superadmin') {
+      return res.status(403).json({ error: 'Only superadmin can delete user accounts' });
+    }
     if (String(req.user._id) === String(req.params.id)) {
       return res.status(400).json({ error: 'You cannot delete your own superadmin account' });
     }
 
-    const user = await User.findByIdAndDelete(req.params.id);
-    if (!user) return res.status(404).json({ error: 'User not found' });
+    const target = await User.findById(req.params.id);
+    if (!target) return res.status(404).json({ error: 'User not found' });
+    if (target.role === 'superadmin') {
+      return res.status(403).json({ error: 'Superadmin accounts cannot be deleted' });
+    }
+
+    await User.findByIdAndDelete(req.params.id);
     res.json({ success: true });
   } catch (error) {
     res.status(500).json({ error: error.message });

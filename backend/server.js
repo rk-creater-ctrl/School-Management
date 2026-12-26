@@ -28,9 +28,10 @@ const uploadRoutes = require("./src/routes/uploads");
 const websiteLeadsRoutes = require("./src/routes/websiteLeads");
 
 const app = express();
+app.disable("x-powered-by");
 
-// Trust reverse proxy headers from Cloudflare, Vercel, and Render load balancers
-app.set("trust proxy", true);
+// Trust 1 proxy hop (Vercel / Render load balancer) without allowing X-Forwarded-For spoofing
+app.set("trust proxy", 1);
 
 app.use(
   helmet({
@@ -82,8 +83,8 @@ app.use(cors((req, callback) => {
 
 const { apiLimiter } = require("./src/middleware/rateLimiter");
 
-app.use(express.json({ limit: "10mb" }));
-app.use(express.urlencoded({ extended: true }));
+app.use(express.json({ limit: "4mb" }));
+app.use(express.urlencoded({ extended: true, limit: "4mb" }));
 app.get("/uploads/images/:filename", uploadRoutes.serveImage);
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 

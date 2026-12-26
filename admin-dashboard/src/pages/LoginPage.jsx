@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
@@ -10,7 +10,6 @@ import {
   LockKeyhole,
   Mail,
   Phone,
-  RefreshCw,
   School,
   ShieldCheck,
 } from "lucide-react";
@@ -41,16 +40,9 @@ function LoginPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
-  const [resendCooldown, setResendCooldown] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const navigate = useNavigate();
-
-  useEffect(() => {
-    if (resendCooldown <= 0) return undefined;
-    const timer = setTimeout(() => setResendCooldown((prev) => Math.max(0, prev - 1)), 1000);
-    return () => clearTimeout(timer);
-  }, [resendCooldown]);
 
   function updateForm(field, value) {
     setForm((current) => ({ ...current, [field]: value }));
@@ -122,7 +114,6 @@ function LoginPage() {
       const res = await authAPI.forgotPassword({ phone: cleanPhone });
       setRecovery((current) => ({ ...current, phone: cleanPhone, otp: "" }));
       setMode("forgot-otp");
-      setResendCooldown(30);
       const devHint = res.data?.devOtp ? ` (Dev OTP: ${res.data.devOtp})` : "";
       setNotice((res.data?.message || "OTP sent to your registered mobile number.") + devHint);
     } catch (err) {
@@ -312,7 +303,7 @@ function LoginPage() {
             </div>
 
             <p className="auth-card-subtitle">
-              Enter your registered 10-digit mobile number to receive a 6-digit OTP via SMS.
+              Enter your registered 10-digit mobile number to receive a 6-digit OTP via SMS (limit: once every 7 days).
             </p>
 
             <label className="field">
@@ -445,17 +436,11 @@ function LoginPage() {
                 className="auth-link-btn"
                 onClick={() => switchMode("forgot-phone")}
               >
-                <ArrowLeft size={15} /> Change Mobile
+                <ArrowLeft size={15} /> Back
               </button>
-              <button
-                type="button"
-                className="auth-link-btn"
-                disabled={loading || resendCooldown > 0}
-                onClick={() => handleSendOtp()}
-              >
-                <RefreshCw size={14} />
-                {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend OTP"}
-              </button>
+              <span style={{ fontSize: 12, color: "#64748b", fontWeight: 600 }}>
+                Limit: once every 7 days
+              </span>
             </div>
           </form>
         )}

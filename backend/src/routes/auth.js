@@ -21,7 +21,7 @@ const { authorize } = require('../middleware/auth');
 const { loginLimiter, otpLimiter } = require('../middleware/rateLimiter');
 const router = express.Router();
 
-router.post('/register', register);
+router.post('/register', loginLimiter, register);
 router.post('/login', loginLimiter, login);
 router.get('/me', auth, me);
 router.patch('/me', auth, updateMe);

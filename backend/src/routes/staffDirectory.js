@@ -463,6 +463,7 @@ router.put("/:id", auth, authorize("staff.edit", "staff.manage"), async (req, re
     if (req.body.password) {
       await verifySuperadminPassword(req);
       user.password = req.body.password;
+      user.passwordChangedAt = new Date();
     }
     await user.save();
 

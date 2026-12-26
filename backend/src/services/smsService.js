@@ -25,6 +25,7 @@ async function postJson(url, payload, headers = {}) {
       ...headers,
     },
     body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(10000),
   });
 
   const text = await response.text();
