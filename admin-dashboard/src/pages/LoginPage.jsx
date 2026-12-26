@@ -9,9 +9,9 @@ import {
   KeyRound,
   LockKeyhole,
   Mail,
-  Phone,
   School,
   ShieldCheck,
+  UserRound,
 } from "lucide-react";
 import { authAPI, erpAPI } from "../api";
 import { normalizeAcademicYear } from "../utils/academicYear";
@@ -25,14 +25,14 @@ const campusHighlights = [
 ];
 
 function LoginPage() {
-  const [mode, setMode] = useState("login"); // 'login' | 'forgot-phone' | 'forgot-otp'
+  const [mode, setMode] = useState("login"); // 'login' | 'forgot-username' | 'forgot-otp'
   const [form, setForm] = useState({
     identifier: "",
     password: "",
     remember: true,
   });
   const [recovery, setRecovery] = useState({
-    phone: "",
+    identifier: "",
     otp: "",
     newPassword: "",
     confirmPassword: "",
@@ -99,11 +99,20 @@ function LoginPage() {
     }
   }
 
-  async function handleSendOtp(event) {
-    if (event) event.preventDefault();
-    const cleanPhone = recovery.phone.replace(/\D/g, "").slice(0, 10);
-    if (!/^\d{10}$/.test(cleanPhone)) {
-      setError("Please enter a valid 10-digit registered mobile number.");
+  async function openForgotPassword() {
+    const typedUsername = form.identifier.trim();
+    if (typedUsername) {
+      await sendOtpForUsername(typedUsername);
+      return;
+    }
+    setRecovery((current) => ({ ...current, identifier: "" }));
+    switchMode("forgot-username");
+  }
+
+  async function sendOtpForUsername(rawUsername) {
+    const cleanIdentifier = String(rawUsername || "").trim();
+    if (!cleanIdentifier) {
+      setError("Please enter your username.");
       return;
     }
 
@@ -111,25 +120,30 @@ function LoginPage() {
     setError("");
     setNotice("");
     try {
-      const res = await authAPI.forgotPassword({ phone: cleanPhone });
-      setRecovery((current) => ({ ...current, phone: cleanPhone, otp: "" }));
+      const res = await authAPI.forgotPassword({ identifier: cleanIdentifier });
+      setRecovery((current) => ({ ...current, identifier: cleanIdentifier, otp: "" }));
       setMode("forgot-otp");
       const devHint = res.data?.devOtp ? ` (Dev OTP: ${res.data.devOtp})` : "";
-      setNotice((res.data?.message || "OTP sent to your registered mobile number.") + devHint);
+      setNotice((res.data?.message || "Enter the OTP sent to your registered mobile number.") + devHint);
     } catch (err) {
-      setError(err.response?.data?.error || "Unable to send OTP. Please try again.");
+      setError(err.response?.data?.error || "Contact your management for help.");
     } finally {
       setLoading(false);
     }
   }
 
+  async function handleSendOtp(event) {
+    event.preventDefault();
+    await sendOtpForUsername(recovery.identifier);
+  }
+
   async function handleResetPassword(event) {
     event.preventDefault();
-    const cleanPhone = recovery.phone.replace(/\D/g, "").slice(0, 10);
+    const cleanIdentifier = recovery.identifier.trim();
     const cleanOtp = recovery.otp.replace(/\D/g, "").slice(0, 6);
 
     if (!/^\d{6}$/.test(cleanOtp)) {
-      setError("Please enter the 6-digit OTP sent to your mobile number.");
+      setError("Please enter the 6-digit OTP.");
       return;
     }
     if (recovery.newPassword.length < 6) {
@@ -145,11 +159,11 @@ function LoginPage() {
     setError("");
     try {
       const res = await authAPI.resetPassword({
-        phone: cleanPhone,
+        identifier: cleanIdentifier,
         otp: cleanOtp,
         newPassword: recovery.newPassword,
       });
-      setRecovery({ phone: "", otp: "", newPassword: "", confirmPassword: "" });
+      setRecovery({ identifier: "", otp: "", newPassword: "", confirmPassword: "" });
       setMode("login");
       setNotice(res.data?.message || "Password reset successful. Sign in with your new password.");
     } catch (err) {
@@ -271,7 +285,8 @@ function LoginPage() {
               <button
                 type="button"
                 className="auth-forgot-link"
-                onClick={() => switchMode("forgot-phone")}
+                disabled={loading}
+                onClick={openForgotPassword}
               >
                 Forgot Password?
               </button>
@@ -288,13 +303,13 @@ function LoginPage() {
           </form>
         )}
 
-        {mode === "forgot-phone" && (
+        {mode === "forgot-username" && (
           <form className="auth-card enhanced-auth-card" onSubmit={handleSendOtp}>
             <div className="auth-card-accent" aria-hidden="true" />
 
             <div className="auth-card-header">
               <div className="auth-header-badge">
-                <Phone size={22} />
+                <UserRound size={22} />
               </div>
               <div>
                 <span className="eyebrow">Account Recovery</span>
@@ -303,23 +318,20 @@ function LoginPage() {
             </div>
 
             <p className="auth-card-subtitle">
-              Enter your registered 10-digit mobile number to receive a 6-digit OTP via SMS (limit: once every 7 days).
+              Enter your username. If a mobile number is linked to your account, an OTP will be sent via SMS (limit: once every 7 days).
             </p>
 
             <label className="field">
-              <span>Registered Mobile Number</span>
+              <span>Username</span>
               <div className="input-with-icon">
-                <Phone size={17} />
+                <UserRound size={17} />
                 <input
-                  id="recovery-phone"
-                  type="tel"
-                  inputMode="numeric"
-                  maxLength={10}
-                  placeholder="10-digit mobile number"
-                  value={recovery.phone}
-                  onChange={(event) =>
-                    updateRecovery("phone", event.target.value.replace(/\D/g, "").slice(0, 10))
-                  }
+                  id="recovery-username"
+                  type="text"
+                  autoComplete="username"
+                  placeholder="Enter your username or email"
+                  value={recovery.identifier}
+                  onChange={(event) => updateRecovery("identifier", event.target.value)}
                   required
                 />
               </div>
@@ -329,7 +341,7 @@ function LoginPage() {
 
             <div className="auth-actions auth-actions-single">
               <button className="primary-button auth-submit" disabled={loading}>
-                <span>{loading ? "Sending OTP..." : "Send OTP"}</span>
+                <span>{loading ? "Checking..." : "Send OTP"}</span>
                 {!loading && <ArrowRight size={17} />}
               </button>
             </div>
@@ -363,7 +375,7 @@ function LoginPage() {
             {notice && <p className="inline-success">{notice}</p>}
 
             <label className="field">
-              <span>6-Digit OTP</span>
+              <span>Enter the OTP</span>
               <div className="input-with-icon">
                 <KeyRound size={17} />
                 <input
@@ -434,9 +446,9 @@ function LoginPage() {
               <button
                 type="button"
                 className="auth-link-btn"
-                onClick={() => switchMode("forgot-phone")}
+                onClick={() => switchMode("login")}
               >
-                <ArrowLeft size={15} /> Back
+                <ArrowLeft size={15} /> Back to Sign In
               </button>
               <span style={{ fontSize: 12, color: "#64748b", fontWeight: 600 }}>
                 Limit: once every 7 days

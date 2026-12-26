@@ -232,20 +232,31 @@ function getRemainingForgotCooldown(user) {
   return null;
 }
 
+async function findUserByIdentifier(rawIdentifier, { activeOnly = false } = {}) {
+  const loginId = cleanString(rawIdentifier).toLowerCase();
+  if (!loginId) return null;
+  const query = {
+    $or: [{ username: loginId }, { email: loginId }],
+    ...(activeOnly ? { status: 'active' } : {}),
+  };
+  return User.findOne(query).select('+password');
+}
+
 exports.forgotPassword = async (req, res) => {
   try {
-    const normalizedPhone = normalizeIndianPhone(req.body.phone);
-    if (!isValidTenDigitPhone(normalizedPhone)) {
-      return res.status(400).json({ error: 'Please enter a valid 10-digit registered mobile number' });
+    const rawIdentifier = cleanString(req.body.identifier || req.body.username || req.body.email);
+    if (!rawIdentifier) {
+      return res.status(400).json({ error: 'Please enter your username' });
     }
 
-    const user = await findUserByPhone(normalizedPhone, { activeOnly: true });
-    if (!user) {
-      return res.json({
-        message: 'If an active account is registered with this mobile number, an OTP has been sent.',
+    const user = await findUserByIdentifier(rawIdentifier, { activeOnly: true });
+    if (!user || !isValidTenDigitPhone(user.phone)) {
+      return res.status(404).json({
+        error: 'Contact your management for help.',
       });
     }
 
+    const normalizedPhone = normalizeIndianPhone(user.phone);
     const nextAllowedDate = getRemainingForgotCooldown(user);
     if (nextAllowedDate) {
       const formattedDate = nextAllowedDate.toLocaleString('en-IN', {
@@ -257,7 +268,7 @@ exports.forgotPassword = async (req, res) => {
         minute: '2-digit',
       });
       return res.status(429).json({
-        error: `Forgot password can only be used once every 7 days. Next reset allowed after ${formattedDate}, or contact your administrator.`,
+        error: `Forgot password can only be used once every 7 days. Next reset allowed after ${formattedDate}, or contact your management for help.`,
       });
     }
 
@@ -276,7 +287,7 @@ exports.forgotPassword = async (req, res) => {
       user.otpAttempts = 0;
       await user.save();
       return res.status(smsError.statusCode || 502).json({
-        error: smsError.message || 'Unable to send OTP SMS. Please try again later.',
+        error: smsError.message || 'Unable to send OTP SMS. Contact your management for help.',
       });
     }
 
@@ -284,7 +295,7 @@ exports.forgotPassword = async (req, res) => {
     await user.save();
 
     res.json({
-      message: `OTP sent to ******${normalizedPhone.slice(-4)}. Valid for 10 minutes.`,
+      message: `Enter the OTP sent to ******${normalizedPhone.slice(-4)}.`,
       maskedPhone: `******${normalizedPhone.slice(-4)}`,
       devOtp: process.env.NODE_ENV === 'production' ? undefined : otp,
     });
@@ -342,12 +353,13 @@ exports.verifyOtp = async (req, res) => {
 
 exports.resetPassword = async (req, res) => {
   try {
+    const rawIdentifier = cleanString(req.body.identifier || req.body.username || req.body.email);
     const normalizedPhone = normalizeIndianPhone(req.body.phone);
     const otp = cleanString(req.body.otp);
     const newPassword = String(req.body.newPassword || '');
 
-    if (!isValidTenDigitPhone(normalizedPhone)) {
-      return res.status(400).json({ error: 'Valid 10-digit mobile number is required' });
+    if (!rawIdentifier && !isValidTenDigitPhone(normalizedPhone)) {
+      return res.status(400).json({ error: 'Username is required' });
     }
     if (!/^\d{6}$/.test(otp)) {
       return res.status(400).json({ error: 'Please enter the 6-digit OTP' });
@@ -356,7 +368,9 @@ exports.resetPassword = async (req, res) => {
       return res.status(400).json({ error: 'New password must be at least 6 characters long' });
     }
 
-    const user = await findUserByPhone(normalizedPhone, { activeOnly: true });
+    const user = rawIdentifier
+      ? await findUserByIdentifier(rawIdentifier, { activeOnly: true })
+      : await findUserByPhone(normalizedPhone, { activeOnly: true });
     if (!user || !user.otpHash || !user.otpExpiresAt || new Date(user.otpExpiresAt) < new Date()) {
       return res.status(400).json({ error: 'Invalid or expired OTP' });
     }
