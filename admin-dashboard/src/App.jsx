@@ -101,7 +101,9 @@ function App() {
         <Route path="notices" element={<RequireRole roles={["notices.view"]}><NoticesPage /></RequireRole>} />
         <Route path="notifications" element={<RequireRole roles={["notifications.view"]}><NotificationCenterPage /></RequireRole>} />
         <Route path="website-leads" element={<RequireRole roles={["website_leads.view"]}><WebsiteLeadsPage /></RequireRole>} />
-        <Route path="users" element={<RequireRole roles={["users.view"]}><UserManagementPage /></RequireRole>} />
+        <Route path="users" element={<RequireRole roles={["users.view", "users.create", "users.manage"]}><UserManagementPage initialTab="users" /></RequireRole>} />
+        <Route path="users/create" element={<RequireRole roles={["users.create", "users.manage"]}><UserManagementPage initialTab="create" /></RequireRole>} />
+        <Route path="users/requests" element={<RequireRole roles={["users.approve", "users.manage"]}><UserManagementPage initialTab="requests" /></RequireRole>} />
         <Route path="school-settings" element={<RequireRole roles={["settings.manage"]}><SchoolSettingsPage /></RequireRole>} />
         <Route path="audit-log" element={<RequireRole roles={["reports.view"]}><AuditLogPage /></RequireRole>} />
         <Route path="profile" element={<RequireRole roles={allRoles}><ProfilePage /></RequireRole>} />

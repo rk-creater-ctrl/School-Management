@@ -33,6 +33,7 @@ import {
   School,
   Search,
   Settings,
+  ShieldCheck,
   UserPlus,
   UserRound,
   Users,
@@ -360,6 +361,16 @@ const sidebarSections = [
     ],
   },
   {
+    id: "usersControl",
+    label: "USER & PERMISSIONS",
+    icon: ShieldCheck,
+    items: [
+      { to: "/users/create", label: "CREATE USER & PERMISSIONS", roles: ["users.create", "users.manage"] },
+      { to: "/users", label: "ALL USERS & GRANT ACCESS", roles: ["users.view", "users.manage"] },
+      { to: "/users/requests", label: "PASSWORD REQUESTS", roles: ["users.approve", "users.manage"] },
+    ],
+  },
+  {
     id: "settings",
     label: "SETTINGS",
     icon: Settings,
@@ -368,7 +379,7 @@ const sidebarSections = [
       { to: "/manage/settings/holidays", label: "SCHOOL HOLIDAYS", roles: ["settings.manage"] },
       { to: "/notifications", label: "NOTIFICATION SETTING", roles: ["notifications.view"] },
       { to: "/manage/settings/whatsapp", label: "WHATSAPP TEMPLATE", roles: ["settings.manage"] },
-      { to: "/users", label: "ROLES PERMISSIONS", roles: ["users.view"] },
+      { to: "/users", label: "USER CREATION & PERMISSIONS", roles: ["users.view", "users.create", "users.manage"] },
       { to: "/manage/settings/backup", label: "BACKUP / RESTORE", roles: ["settings.manage"] },
       { to: "/students/tools/profile", label: "STUDENT PROFILE UPDATE", roles: ["students.edit", "students.manage"] },
       { to: "/modules/admissions", label: "ONLINE ADMISSION", roles: ["admissions.view"] },
@@ -387,6 +398,9 @@ function isPathMatch(pathname, target) {
   }
   if (target === "/staff") {
     return pathname === "/staff";
+  }
+  if (target === "/users") {
+    return pathname === "/users";
   }
   return pathname === target || pathname.startsWith(`${target}/`);
 }
