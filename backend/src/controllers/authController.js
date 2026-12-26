@@ -5,6 +5,11 @@ const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const { hasAnyRole } = require('../utils/accessScope');
 const { normalizePermissionMode, normalizePermissions } = require('../utils/permissionCatalog');
+const {
+  normalizeIndianPhone,
+  isValidTenDigitPhone,
+  sendOtpSms,
+} = require('../services/smsService');
 
 function signToken(user) {
   const secret = process.env.JWT_SECRET;
@@ -43,6 +48,38 @@ function publicUser(user) {
 
 function cleanString(value) {
   return String(value || '').trim();
+}
+
+async function findUserByPhone(rawPhone, { activeOnly = false } = {}) {
+  const normalizedPhone = normalizeIndianPhone(rawPhone);
+  if (!/^\d{10}$/.test(normalizedPhone)) return null;
+
+  const users = await User.find(activeOnly ? { status: 'active' } : {}).select('+password');
+  return (
+    users.find((u) => normalizeIndianPhone(u.phone) === normalizedPhone) ||
+    null
+  );
+}
+
+async function checkDuplicateAccount({ email, username, phone, excludeId }) {
+  const normalizedEmail = cleanString(email).toLowerCase();
+  const normalizedUsername = cleanString(username).toLowerCase();
+  const normalizedPhone = normalizeIndianPhone(phone);
+
+  const users = await User.find({}).select('_id email username phone').lean();
+  for (const existing of users) {
+    if (excludeId && String(existing._id) === String(excludeId)) continue;
+    if (normalizedEmail && String(existing.email || '').toLowerCase().trim() === normalizedEmail) {
+      return 'Username or email already exists';
+    }
+    if (normalizedUsername && String(existing.username || '').toLowerCase().trim() === normalizedUsername) {
+      return 'Username or email already exists';
+    }
+    if (normalizedPhone && normalizeIndianPhone(existing.phone) === normalizedPhone) {
+      return 'A user account with this mobile number already exists';
+    }
+  }
+  return '';
 }
 
 function passwordRequestResponse(request, user, reviewer) {
@@ -97,8 +134,18 @@ exports.register = async (req, res) => {
       ],
     });
     if (existingUser) return res.status(400).json({ error: 'User already exists' });
+    if (!isValidTenDigitPhone(phone)) {
+      return res.status(400).json({ error: 'A valid 10-digit mobile number is required' });
+    }
 
-    const user = new User({ name, username, email, password, role: 'superadmin', phone });
+    const user = new User({
+      name,
+      username,
+      email,
+      password,
+      role: 'superadmin',
+      phone: normalizeIndianPhone(phone),
+    });
     await user.save();
 
     const token = signToken(user);
@@ -147,7 +194,17 @@ exports.updateMe = async (req, res) => {
     }
 
     if (req.body.name !== undefined) user.name = cleanString(req.body.name) || user.name;
-    if (req.body.phone !== undefined) user.phone = cleanString(req.body.phone).replace(/\D/g, '').slice(0, 10);
+    if (req.body.phone !== undefined) {
+      const normalizedPhone = normalizeIndianPhone(req.body.phone);
+      if (normalizedPhone && !isValidTenDigitPhone(normalizedPhone)) {
+        return res.status(400).json({ error: 'Enter a valid 10-digit mobile number' });
+      }
+      if (normalizedPhone) {
+        const dupMsg = await checkDuplicateAccount({ phone: normalizedPhone, excludeId: user._id });
+        if (dupMsg) return res.status(400).json({ error: dupMsg });
+      }
+      user.phone = normalizedPhone;
+    }
     if (req.body.campus !== undefined) user.campus = cleanString(req.body.campus);
     if (req.body.academicYear !== undefined) user.academicYear = cleanString(req.body.academicYear);
     if (req.body.profilePhotoUrl !== undefined) user.profilePhotoUrl = cleanString(req.body.profilePhotoUrl);
@@ -161,9 +218,17 @@ exports.updateMe = async (req, res) => {
 
 exports.forgotPassword = async (req, res) => {
   try {
-    const { email } = req.body;
-    const user = await User.findOne({ email });
-    if (!user) return res.json({ message: 'If the account exists, an OTP has been sent.' });
+    const normalizedPhone = normalizeIndianPhone(req.body.phone);
+    if (!isValidTenDigitPhone(normalizedPhone)) {
+      return res.status(400).json({ error: 'Please enter a valid 10-digit registered mobile number' });
+    }
+
+    const user = await findUserByPhone(normalizedPhone, { activeOnly: true });
+    if (!user) {
+      return res.json({
+        message: 'If an active account is registered with this mobile number, an OTP has been sent.',
+      });
+    }
 
     // Cryptographically secure random 6-digit OTP (100000 to 999999)
     const otp = String(crypto.randomInt(100000, 1000000));
@@ -172,8 +237,21 @@ exports.forgotPassword = async (req, res) => {
     user.otpAttempts = 0;
     await user.save();
 
+    try {
+      await sendOtpSms({ phone: normalizedPhone, otp, name: user.name });
+    } catch (smsError) {
+      user.otpHash = null;
+      user.otpExpiresAt = null;
+      user.otpAttempts = 0;
+      await user.save();
+      return res.status(smsError.statusCode || 502).json({
+        error: smsError.message || 'Unable to send OTP SMS. Please try again later.',
+      });
+    }
+
     res.json({
-      message: 'OTP generated. Connect email or SMS provider to deliver it.',
+      message: `OTP sent to ******${normalizedPhone.slice(-4)}. Valid for 10 minutes.`,
+      maskedPhone: `******${normalizedPhone.slice(-4)}`,
       devOtp: process.env.NODE_ENV === 'production' ? undefined : otp,
     });
   } catch (error) {
@@ -183,16 +261,75 @@ exports.forgotPassword = async (req, res) => {
 
 exports.verifyOtp = async (req, res) => {
   try {
-    const { email, otp } = req.body;
-    const user = await User.findOne({ email });
-    if (!user || !user.otpHash || user.otpExpiresAt < new Date()) {
+    const { email, phone, otp } = req.body;
+    let user = null;
+    if (phone) {
+      user = await findUserByPhone(phone, { activeOnly: true });
+    } else if (email) {
+      user = await User.findOne({ email: String(email).toLowerCase().trim() });
+    }
+
+    if (!user || !user.otpHash || !user.otpExpiresAt || new Date(user.otpExpiresAt) < new Date()) {
       return res.status(400).json({ error: 'Invalid or expired OTP' });
     }
 
     // Invalidate OTP if attempts exceeded to prevent brute force
     if ((user.otpAttempts || 0) >= 5) {
-      user.otpHash = undefined;
-      user.otpExpiresAt = undefined;
+      user.otpHash = null;
+      user.otpExpiresAt = null;
+      user.otpAttempts = 0;
+      await user.save();
+      return res.status(429).json({ error: 'Too many failed attempts. Please request a new OTP.' });
+    }
+
+    const isValid = await bcrypt.compare(String(otp || '').trim(), user.otpHash);
+    if (!isValid) {
+      user.otpAttempts = (user.otpAttempts || 0) + 1;
+      await user.save();
+      const remaining = 5 - user.otpAttempts;
+      return res.status(400).json({
+        error: remaining > 0
+          ? `Invalid OTP. ${remaining} attempt(s) remaining.`
+          : 'Too many failed attempts. Please request a new OTP.',
+      });
+    }
+
+    user.isEmailVerified = true;
+    user.otpHash = null;
+    user.otpExpiresAt = null;
+    user.otpAttempts = 0;
+    await user.save();
+
+    res.json({ token: signToken(user), user: publicUser(user) });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+exports.resetPassword = async (req, res) => {
+  try {
+    const normalizedPhone = normalizeIndianPhone(req.body.phone);
+    const otp = cleanString(req.body.otp);
+    const newPassword = String(req.body.newPassword || '');
+
+    if (!isValidTenDigitPhone(normalizedPhone)) {
+      return res.status(400).json({ error: 'Valid 10-digit mobile number is required' });
+    }
+    if (!/^\d{6}$/.test(otp)) {
+      return res.status(400).json({ error: 'Please enter the 6-digit OTP' });
+    }
+    if (newPassword.length < 6) {
+      return res.status(400).json({ error: 'New password must be at least 6 characters long' });
+    }
+
+    const user = await findUserByPhone(normalizedPhone, { activeOnly: true });
+    if (!user || !user.otpHash || !user.otpExpiresAt || new Date(user.otpExpiresAt) < new Date()) {
+      return res.status(400).json({ error: 'Invalid or expired OTP' });
+    }
+
+    if ((user.otpAttempts || 0) >= 5) {
+      user.otpHash = null;
+      user.otpExpiresAt = null;
       user.otpAttempts = 0;
       await user.save();
       return res.status(429).json({ error: 'Too many failed attempts. Please request a new OTP.' });
@@ -210,13 +347,16 @@ exports.verifyOtp = async (req, res) => {
       });
     }
 
-    user.isEmailVerified = true;
-    user.otpHash = undefined;
-    user.otpExpiresAt = undefined;
+    user.password = newPassword;
+    user.otpHash = null;
+    user.otpExpiresAt = null;
     user.otpAttempts = 0;
     await user.save();
 
-    res.json({ token: signToken(user), user: publicUser(user) });
+    res.json({
+      success: true,
+      message: 'Password reset successful. You can now sign in with your new password.',
+    });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
@@ -270,20 +410,20 @@ exports.createUser = async (req, res) => {
       return res.status(403).json({ error: 'Admin can create student and teacher accounts only' });
     }
 
-    const existingUser = await User.findOne({
-      $or: [
-        { email: String(email || "").toLowerCase().trim() },
-        ...(username ? [{ username: String(username).toLowerCase().trim() }] : []),
-      ],
-    });
-    if (existingUser) return res.status(400).json({ error: 'User already exists' });
+    if (!isValidTenDigitPhone(phone)) {
+      return res.status(400).json({ error: 'A valid 10-digit mobile number is required' });
+    }
+    const normalizedPhone = normalizeIndianPhone(phone);
+
+    const dupError = await checkDuplicateAccount({ email, username, phone: normalizedPhone });
+    if (dupError) return res.status(400).json({ error: dupError });
 
     const user = new User({
       name,
       username,
       email,
       password,
-      phone,
+      phone: normalizedPhone,
       role,
       studentId,
       linkedStudentId,
@@ -335,23 +475,25 @@ exports.updateUser = async (req, res) => {
       if (updates[key] !== undefined) user[key] = updates[key];
     }
 
+    if (updates.phone !== undefined) {
+      const normalizedPhone = normalizeIndianPhone(updates.phone);
+      if (!isValidTenDigitPhone(normalizedPhone)) {
+        return res.status(400).json({ error: 'A valid 10-digit mobile number is required' });
+      }
+      user.phone = normalizedPhone;
+    }
+
     if (updates.password) {
       user.password = updates.password;
     }
 
-    if (updates.email || updates.username) {
-      const duplicateQuery = {
-        _id: { $ne: user._id },
-        $or: [
-          ...(updates.email ? [{ email: String(updates.email).toLowerCase().trim() }] : []),
-          ...(updates.username ? [{ username: String(updates.username).toLowerCase().trim() }] : []),
-        ],
-      };
-      if (duplicateQuery.$or.length) {
-        const existing = await User.findOne(duplicateQuery);
-        if (existing) return res.status(400).json({ error: 'Username or email already exists' });
-      }
-    }
+    const dupError = await checkDuplicateAccount({
+      email: updates.email,
+      username: updates.username,
+      phone: updates.phone !== undefined ? user.phone : '',
+      excludeId: user._id,
+    });
+    if (dupError) return res.status(400).json({ error: dupError });
 
     await user.save();
     res.json(publicUser(user));

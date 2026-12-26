@@ -113,9 +113,16 @@ function UserManagementPage() {
 
   async function createUser(event) {
     event.preventDefault();
+    const cleanPhone = String(form.phone || "").replace(/\D/g, "");
+    if (!/^\d{10}$/.test(cleanPhone)) {
+      setStatus("A valid 10-digit mobile number is required to create an account.");
+      return;
+    }
+
     try {
       const payload = {
         ...form,
+        phone: cleanPhone,
         role: form.role,
         username: form.username.toLowerCase().replace(/\s/g, ""),
       };
@@ -147,13 +154,18 @@ function UserManagementPage() {
   async function saveUserEdit(event) {
     event.preventDefault();
     if (!editingUser || !isSuperadmin) return;
+    const cleanPhone = String(editForm.phone || "").replace(/\D/g, "");
+    if (!/^\d{10}$/.test(cleanPhone)) {
+      setStatus("A valid 10-digit mobile number is required.");
+      return;
+    }
 
     try {
       const updates = {
         name: editForm.name,
         username: editForm.username.toLowerCase().replace(/\s/g, ""),
         email: editForm.email,
-        phone: editForm.phone,
+        phone: cleanPhone,
         studentAdmissionNo: editForm.studentAdmissionNo,
         role: editForm.role,
         status: editForm.status,
@@ -227,7 +239,10 @@ function UserManagementPage() {
                     <UserAvatar user={user} />
                     <div className="user-row-main">
                       <strong>{user.name}</strong>
-                      <span>{user.username || user.email}</span>
+                      <span>
+                        {user.username || user.email}
+                        {user.phone ? ` • ${user.phone}` : " • No mobile"}
+                      </span>
                       {(user.studentAdmissionNo || user.linkedStudentAdmissionNo) && <span>Linked: {user.studentAdmissionNo || user.linkedStudentAdmissionNo}</span>}
                       <span>{formatPermissionSummary(user)}</span>
                     </div>
@@ -283,7 +298,15 @@ function UserManagementPage() {
               <Field label="Name" value={editForm.name} onChange={(value) => updateEditForm("name", value)} required />
               <Field label="Username" value={editForm.username} onChange={(value) => updateEditForm("username", value.toLowerCase().replace(/\s/g, ""))} required />
               <Field label="Email" type="email" value={editForm.email} onChange={(value) => updateEditForm("email", value)} required />
-              <Field label="Mobile" value={editForm.phone} onChange={(value) => updateEditForm("phone", value.replace(/\D/g, "").slice(0, 10))} />
+              <Field
+                label="Mobile Number *"
+                value={editForm.phone}
+                onChange={(value) => updateEditForm("phone", value.replace(/\D/g, "").slice(0, 10))}
+                placeholder="10-digit mobile number"
+                minLength={10}
+                maxLength={10}
+                required
+              />
               <Field label="Linked admission no" value={editForm.studentAdmissionNo} onChange={(value) => updateEditForm("studentAdmissionNo", value)} />
               <label className="field">
                 <span>Role</span>
@@ -334,7 +357,15 @@ function UserManagementPage() {
             <Field label="Name" value={form.name} onChange={(value) => updateForm("name", value)} required />
             <Field label="Username" value={form.username} onChange={(value) => updateForm("username", value.toLowerCase().replace(/\s/g, ""))} required />
             <Field label="Email" type="email" value={form.email} onChange={(value) => updateForm("email", value)} required />
-            <Field label="Mobile" value={form.phone} onChange={(value) => updateForm("phone", value.replace(/\D/g, "").slice(0, 10))} />
+            <Field
+              label="Mobile Number *"
+              value={form.phone}
+              onChange={(value) => updateForm("phone", value.replace(/\D/g, "").slice(0, 10))}
+              placeholder="10-digit mobile (for OTP reset)"
+              minLength={10}
+              maxLength={10}
+              required
+            />
             <Field label="Password" type="password" value={form.password} onChange={(value) => updateForm("password", value)} required />
             <Field label="Linked admission no" value={form.studentAdmissionNo} onChange={(value) => updateForm("studentAdmissionNo", value)} />
             <label className="field">
@@ -515,11 +546,19 @@ function PermissionMatrix({ label, role, permissions, onChange, disabled = false
   );
 }
 
-function Field({ label, value, onChange, type = "text", required }) {
+function Field({ label, value, onChange, type = "text", required, placeholder, minLength, maxLength }) {
   return (
     <label className="field">
       <span>{label}</span>
-      <input type={type} value={value} onChange={(event) => onChange(event.target.value)} required={required} />
+      <input
+        type={type}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+        minLength={minLength}
+        maxLength={maxLength}
+        required={required}
+      />
     </label>
   );
 }

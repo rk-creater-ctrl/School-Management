@@ -6,6 +6,7 @@ const {
   updateMe,
   forgotPassword,
   verifyOtp,
+  resetPassword,
   confirmPassword,
   listUsers,
   createUser,
@@ -26,6 +27,7 @@ router.get('/me', auth, me);
 router.patch('/me', auth, updateMe);
 router.post('/forgot-password', otpLimiter, forgotPassword);
 router.post('/verify-otp', otpLimiter, verifyOtp);
+router.post('/reset-password', otpLimiter, resetPassword);
 router.post('/confirm-password', auth, confirmPassword);
 router.post('/password-change-requests', auth, createPasswordChangeRequest);
 router.get('/password-change-requests', auth, authorize('users.approve'), listPasswordChangeRequests);

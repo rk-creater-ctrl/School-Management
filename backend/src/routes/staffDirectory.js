@@ -6,6 +6,7 @@ const StaffPayroll = require("../models/StaffPayroll");
 const Student = require("../models/Student");
 const auth = require("../middleware/auth");
 const { authorize } = require("../middleware/auth");
+const { normalizeIndianPhone, isValidTenDigitPhone } = require("../services/smsService");
 
 const router = express.Router();
 
@@ -83,20 +84,29 @@ async function verifySuperadminPassword(req) {
   }
 }
 
-async function ensureUniqueLogin({ email, username, excludeId }) {
-  const checks = [];
-  if (email) checks.push({ email: String(email).toLowerCase().trim() });
-  if (username) checks.push({ username: cleanUsername(username) });
-  if (!checks.length) return;
+async function ensureUniqueLogin({ email, username, phone, excludeId }) {
+  const normalizedEmail = email ? String(email).toLowerCase().trim() : "";
+  const normalizedUsername = username ? cleanUsername(username) : "";
+  const normalizedPhone = phone ? normalizeIndianPhone(phone) : "";
 
-  const existing = await User.findOne({
-    ...(excludeId ? { _id: { $ne: excludeId } } : {}),
-    $or: checks,
-  });
-  if (existing) {
-    const error = new Error("Username or email already exists");
-    error.statusCode = 400;
-    throw error;
+  const users = await User.find({}).select("_id email username phone").lean();
+  for (const existing of users) {
+    if (excludeId && String(existing._id) === String(excludeId)) continue;
+    if (normalizedEmail && String(existing.email || "").toLowerCase().trim() === normalizedEmail) {
+      const error = new Error("Username or email already exists");
+      error.statusCode = 400;
+      throw error;
+    }
+    if (normalizedUsername && cleanUsername(existing.username) === normalizedUsername) {
+      const error = new Error("Username or email already exists");
+      error.statusCode = 400;
+      throw error;
+    }
+    if (normalizedPhone && normalizeIndianPhone(existing.phone) === normalizedPhone) {
+      const error = new Error("A user account with this mobile number already exists");
+      error.statusCode = 400;
+      throw error;
+    }
   }
 }
 
@@ -387,18 +397,22 @@ router.post("/", auth, authorize("staff.create", "staff.manage"), async (req, re
     const email = cleanString(req.body.email).toLowerCase();
     const username = cleanUsername(req.body.username);
     const password = req.body.password;
+    const phone = normalizeIndianPhone(req.body.phone);
     if (!name || !email || !username || !password) {
       return res.status(400).json({ error: "Name, username, email, and login password are required" });
     }
+    if (!isValidTenDigitPhone(phone)) {
+      return res.status(400).json({ error: "A valid 10-digit mobile number is required" });
+    }
 
-    await ensureUniqueLogin({ email, username });
+    await ensureUniqueLogin({ email, username, phone });
 
     const user = await User.create({
       name,
       username,
       email,
       password,
-      phone: cleanString(req.body.phone),
+      phone,
       role: cleanRole(req.body.role),
       status: cleanStatus(req.body.status),
     });
@@ -426,12 +440,24 @@ router.put("/:id", auth, authorize("staff.edit", "staff.manage"), async (req, re
 
     const email = cleanString(req.body.email).toLowerCase();
     const username = cleanUsername(req.body.username);
-    await ensureUniqueLogin({ email, username, excludeId: user._id });
+    const rawPhone = req.body.phone;
+    const normalizedPhone = rawPhone !== undefined ? normalizeIndianPhone(rawPhone) : "";
+    if (rawPhone !== undefined && cleanString(rawPhone) && !isValidTenDigitPhone(normalizedPhone)) {
+      return res.status(400).json({ error: "Enter a valid 10-digit mobile number" });
+    }
+    await ensureUniqueLogin({
+      email,
+      username,
+      phone: normalizedPhone || undefined,
+      excludeId: user._id,
+    });
 
     user.name = cleanString(req.body.name) || user.name;
     user.username = username || user.username;
     user.email = email || user.email;
-    user.phone = cleanString(req.body.phone);
+    if (rawPhone !== undefined) {
+      user.phone = normalizedPhone;
+    }
     user.role = cleanRole(req.body.role);
     user.status = cleanStatus(req.body.status);
     if (req.body.password) {

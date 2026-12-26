@@ -7,6 +7,13 @@ module.exports = createModel("users", {
     if (data.role) data.role = String(data.role).toLowerCase().trim();
     if (!data.role) data.role = "teacher";
     if (!data.status) data.status = "active";
+    if (data.phone) {
+      const digits = String(data.phone).replace(/\D/g, "");
+      if (digits.length === 12 && digits.startsWith("91")) data.phone = digits.slice(2);
+      else if (digits.length === 11 && digits.startsWith("0")) data.phone = digits.slice(1);
+      else if (/^\d{10}$/.test(digits)) data.phone = digits;
+      else data.phone = String(data.phone).trim();
+    }
     if (data.isEmailVerified === undefined) data.isEmailVerified = false;
     if (data.studentAdmissionNo) data.studentAdmissionNo = String(data.studentAdmissionNo).trim();
     if (data.linkedStudentAdmissionNo) data.linkedStudentAdmissionNo = String(data.linkedStudentAdmissionNo).trim();

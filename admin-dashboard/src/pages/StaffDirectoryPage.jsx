@@ -383,7 +383,15 @@ function StaffDirectoryPage() {
               <Field label="Name" value={form.name} onChange={(value) => updateForm("name", value)} required />
               <Field label="Username" value={form.username} onChange={(value) => updateForm("username", value.toLowerCase().replace(/\s/g, ""))} required />
               <Field label="Email" type="email" value={form.email} onChange={(value) => updateForm("email", value)} required />
-              <Field label="Phone" value={form.phone} onChange={(value) => updateForm("phone", value.replace(/\D/g, "").slice(0, 10))} />
+              <Field
+                label="Phone *"
+                value={form.phone}
+                onChange={(value) => updateForm("phone", value.replace(/\D/g, "").slice(0, 10))}
+                placeholder="10-digit mobile number"
+                minLength={10}
+                maxLength={10}
+                required={!editingStaff}
+              />
               <Field label={editingStaff ? "New login password" : "Login password"} type="password" value={form.password} onChange={(value) => updateForm("password", value)} required={!editingStaff} />
               <Select label="Role" value={form.role} options={roleOptions} onChange={(value) => updateForm("role", value)} />
               <Select label="Status" value={form.status} options={statusOptions} onChange={(value) => updateForm("status", value)} />
@@ -566,11 +574,19 @@ function ProgressMetric({ label, value }) {
   );
 }
 
-function Field({ label, onChange, required, type = "text", value }) {
+function Field({ label, onChange, required, type = "text", value, placeholder, minLength, maxLength }) {
   return (
     <label className="field">
       <span>{label}</span>
-      <input type={type} value={value || ""} onChange={(event) => onChange(event.target.value)} required={required} />
+      <input
+        type={type}
+        value={value || ""}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+        minLength={minLength}
+        maxLength={maxLength}
+        required={required}
+      />
     </label>
   );
 }

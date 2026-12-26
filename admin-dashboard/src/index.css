@@ -915,6 +915,60 @@ option {
   border: 1px solid #fecaca;
 }
 
+.auth-card .inline-success {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #ecfdf5;
+  color: #15803d;
+  border: 1px solid #bbf7d0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.auth-forgot-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.auth-forgot-link,
+.auth-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 2px;
+  border: none;
+  background: transparent;
+  color: #1d4ed8;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: color 0.16s ease;
+}
+
+.auth-forgot-link:hover:not(:disabled),
+.auth-link-btn:hover:not(:disabled) {
+  color: #0b1f44;
+  text-decoration: underline;
+}
+
+.auth-forgot-link:disabled,
+.auth-link-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.auth-secondary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 2px;
+}
+
 .auth-visual-foot {
   font-size: 12px;
   color: rgba(226, 232, 240, 0.78);
