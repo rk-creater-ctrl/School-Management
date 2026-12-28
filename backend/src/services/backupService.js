@@ -36,7 +36,10 @@ const ALLOWED_RESTORE_SET = new Set(BACKUP_COLLECTIONS);
 let activeWeeklyRunPromise = null;
 
 function isBase64DataUri(value) {
-  return typeof value === 'string' && /^data:(image|video|audio|application\/octet-stream);base64,/i.test(value.trim());
+  return (
+    typeof value === 'string' &&
+    /^data:(image|video|audio|application\/octet-stream)(?:\/[a-z0-9.+-]+)?;base64,/i.test(value.trim())
+  );
 }
 
 function sanitizeRecordData(value, stats = { strippedBlobs: 0 }) {
