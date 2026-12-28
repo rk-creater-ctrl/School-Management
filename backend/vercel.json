@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "weekly-r2-backup": {
+      "schedule": "0 2 * * 0",
+      "timezone": "Asia/Kolkata",
+      "path": "/api/system/auto-backup",
+      "requestMethod": "GET"
+    }
+  }
+}

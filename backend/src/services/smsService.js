@@ -176,8 +176,59 @@ async function sendOtpSms({ phone, otp, name }) {
   throw error;
 }
 
+async function sendBulkSms({ phones = [], message = '' } = {}) {
+  const apiKey = String(process.env.FAST2SMS_API_KEY || '').trim();
+  const cleanNumbers = Array.from(
+    new Set(
+      (Array.isArray(phones) ? phones : [phones])
+        .map(normalizeIndianPhone)
+        .filter((num) => /^\d{10}$/.test(num))
+    )
+  );
+  const text = String(message || '').trim();
+
+  if (!cleanNumbers.length) {
+    const err = new Error('At least one valid 10-digit mobile number is required');
+    err.statusCode = 400;
+    throw err;
+  }
+  if (!text) {
+    const err = new Error('SMS message text is required');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  if (!apiKey) {
+    if (process.env.NODE_ENV !== 'production') {
+      return { provider: 'dev-preview', count: cleanNumbers.length, skipped: true };
+    }
+    const err = new Error('Fast2SMS API key is not configured.');
+    err.statusCode = 503;
+    throw err;
+  }
+
+  const res = await postJson(
+    FAST2SMS_BULK_URL,
+    {
+      route: 'q',
+      message: text.slice(0, 480),
+      numbers: cleanNumbers.join(','),
+    },
+    { authorization: apiKey }
+  );
+
+  if (res.ok && res.data?.return === true) {
+    return { provider: 'fast2sms-quick', count: cleanNumbers.length, response: res.data };
+  }
+
+  const err = new Error(extractFast2SmsError(res.data, 'Fast2SMS could not deliver SMS'));
+  err.statusCode = 502;
+  throw err;
+}
+
 module.exports = {
   normalizeIndianPhone,
   isValidTenDigitPhone,
   sendOtpSms,
+  sendBulkSms,
 };

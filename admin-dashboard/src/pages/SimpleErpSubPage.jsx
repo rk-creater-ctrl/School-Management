@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Download, Plus, Trash2 } from "lucide-react";
-import { erpAPI, feesAPI, staffDirectoryAPI, studentsAPI, transportAPI } from "../api";
+import { CloudUpload, Download, Plus, RefreshCw, RotateCcw, Trash2, Upload } from "lucide-react";
+import { erpAPI, feesAPI, staffDirectoryAPI, studentsAPI, systemAPI, transportAPI } from "../api";
 import { canUseRole, getStoredUser } from "../permissions";
 import { formatCurrency } from "../utils/feeReports";
 
@@ -304,6 +304,12 @@ function SimpleErpSubPage() {
 
   const [titleInput, setTitleInput] = useState("");
   const [detailInput, setDetailInput] = useState("");
+  const [r2Status, setR2Status] = useState(null);
+  const [backupLogs, setBackupLogs] = useState([]);
+  const [restoreSource, setRestoreSource] = useState("r2");
+  const [restoreFilePayload, setRestoreFilePayload] = useState(null);
+  const [restoreFileName, setRestoreFileName] = useState("");
+  const [restorePassword, setRestorePassword] = useState("");
 
   const isPrevYearTransport = routeKey === "transport/prev-year";
   const isCancelledFees = routeKey === "fees/cancelled";
@@ -347,6 +353,9 @@ function SimpleErpSubPage() {
       return { records: [], extraRows: discountedOrZeroed };
     }
     if (isBackupRestore) {
+      const res = await systemAPI.getBackups().catch(() => ({ data: { backups: [], r2Status: null } }));
+      setR2Status(res.data?.r2Status || null);
+      setBackupLogs(res.data?.backups || []);
       return { records: [], extraRows: [] };
     }
     if (!config) return { records: [], extraRows: [] };
@@ -430,55 +439,251 @@ function SimpleErpSubPage() {
     try {
       setSaving(true);
       setError("");
-      const [studentsRes, feesRes, staffRes, transportRes] = await Promise.all([
-        studentsAPI.getAll().catch(() => ({ data: [] })),
-        feesAPI.getAll().catch(() => ({ data: [] })),
-        staffDirectoryAPI.getAll().catch(() => ({ data: [] })),
-        transportAPI.getFees({}).catch(() => ({ data: [] })),
-      ]);
-      const backupPayload = {
-        exportedAt: new Date().toISOString(),
-        students: studentsRes.data || [],
-        fees: feesRes.data || [],
-        staff: staffRes.data || [],
-        transportFees: transportRes.data || [],
-      };
-      const blob = new Blob([JSON.stringify(backupPayload, null, 2)], {
-        type: "application/json",
-      });
-      const url = URL.createObjectURL(blob);
+      setStatusMessage("");
+      const res = await systemAPI.downloadLocalBackup();
+      const url = URL.createObjectURL(res.data);
       const a = document.createElement("a");
       a.href = url;
       a.download = `school-erp-backup-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      setStatusMessage("Full ERP JSON backup downloaded.");
+      setStatusMessage("Text-only ERP JSON backup downloaded.");
     } catch (err) {
-      setError(err.message || "Backup download failed.");
+      setError(err.response?.data?.error || err.message || "Backup download failed.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleRunCloudflareBackup() {
+    try {
+      setSaving(true);
+      setError("");
+      setStatusMessage("");
+      const res = await systemAPI.runCloudflareBackup();
+      setStatusMessage(res.data?.message || "Weekly backup uploaded to Cloudflare R2.");
+      await reload();
+    } catch (err) {
+      setError(err.response?.data?.error || "Cloudflare R2 backup failed.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDownloadR2Backup() {
+    try {
+      setSaving(true);
+      setError("");
+      const res = await systemAPI.downloadR2Backup();
+      const url = URL.createObjectURL(res.data);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `erp-weekly-latest-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      setStatusMessage("Downloaded latest Cloudflare R2 backup.");
+    } catch (err) {
+      setError(err.response?.data?.error || "Unable to download backup from Cloudflare R2.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleSelectRestoreFile(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      if (!parsed || !parsed.collections) {
+        setError("Invalid backup file. Must be an ERP JSON backup.");
+        return;
+      }
+      setRestoreFilePayload(parsed);
+      setRestoreFileName(file.name);
+      setRestoreSource("json");
+      setError("");
+      setStatusMessage(`Loaded ${file.name} (${parsed.stats?.totalRecords || 0} records). Enter superadmin password to restore.`);
+    } catch {
+      setError("Could not parse JSON backup file.");
+    }
+  }
+
+  async function handleRestoreBackup(event) {
+    event.preventDefault();
+    if (!restorePassword) {
+      setError("Enter your superadmin password to restore data.");
+      return;
+    }
+    if (restoreSource === "json" && !restoreFilePayload) {
+      setError("Select a .json backup file first.");
+      return;
+    }
+    if (!window.confirm("Restore selected ERP records from backup? Existing matching records will be updated while keeping your uploaded images intact.")) {
+      return;
+    }
+
+    try {
+      setSaving(true);
+      setError("");
+      const res = await systemAPI.restoreBackup({
+        source: restoreSource,
+        payload: restoreSource === "json" ? restoreFilePayload : undefined,
+        superadminPassword: restorePassword,
+      });
+      setRestorePassword("");
+      setStatusMessage(res.data?.message || "Backup restored successfully.");
+      await reload();
+    } catch (err) {
+      setError(err.response?.data?.error || "Backup restore failed.");
     } finally {
       setSaving(false);
     }
   }
 
   if (isBackupRestore) {
+    const sizeKb = r2Status?.sizeBytes ? `${Math.max(1, Math.round(r2Status.sizeBytes / 1024))} KB` : "-";
     return (
       <div className="erp-tools-shell">
+        <div className="fees-page-top">
+          <div>
+            <h2 style={{ margin: 0, color: "#0b1f44" }}>Backup &amp; Restore (Cloudflare R2 Weekly Auto-Sync)</h2>
+            <p style={{ margin: "4px 0 0", color: "#475569", fontSize: 13 }}>
+              Automatically exports text &amp; core school records every week to Cloudflare R2 (replaces the older backup file; existing images in R2 are never duplicated).
+            </p>
+          </div>
+          <button type="button" className="secondary-button" onClick={reload} disabled={saving}>
+            <RefreshCw size={14} /> Refresh Status
+          </button>
+        </div>
+
         {error && <div className="inline-alert">{error}</div>}
         {statusMessage && <div className="inline-success">{statusMessage}</div>}
-        <section className="fees-search-card">
-          <h3 className="erp-card-title">Backup &amp; Data Export</h3>
-          <p style={{ color: "#475569", fontSize: 13.5 }}>
-            Download a complete JSON snapshot of all Students, Fee Ledgers, Staff Directory, and Transport records stored in your School ERP.
-          </p>
-          <button
-            type="button"
-            className="fees-purple-btn"
-            disabled={saving}
-            onClick={handleDownloadBackupJson}
-          >
-            <Download size={14} /> {saving ? "Preparing Backup..." : "Download Full Backup (.json)"}
-          </button>
+
+        <section className="fees-search-card" style={{ display: "grid", gap: 14 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 12 }}>
+            <div style={{ padding: 12, borderRadius: 10, border: "1px solid #d7e1ef", background: "#f8fafc" }}>
+              <small style={{ color: "#475569", fontWeight: 700, display: "block" }}>Cloudflare R2 File (Overwritten Weekly)</small>
+              <strong style={{ color: "#0b1f44", fontSize: 13.5 }}>{r2Status?.r2ObjectKey || "backups/erp-weekly-latest.json"}</strong>
+            </div>
+            <div style={{ padding: 12, borderRadius: 10, border: "1px solid #d7e1ef", background: "#f8fafc" }}>
+              <small style={{ color: "#475569", fontWeight: 700, display: "block" }}>Last Cloudflare Backup</small>
+              <strong style={{ color: "#15803d", fontSize: 13.5 }}>
+                {r2Status?.lastBackupAt ? new Date(r2Status.lastBackupAt).toLocaleString("en-IN") : "Not run yet"}
+              </strong>
+            </div>
+            <div style={{ padding: 12, borderRadius: 10, border: "1px solid #d7e1ef", background: "#f8fafc" }}>
+              <small style={{ color: "#475569", fontWeight: 700, display: "block" }}>Next Weekly Auto-Backup</small>
+              <strong style={{ color: "#1d4ed8", fontSize: 13.5 }}>
+                {r2Status?.nextAutoBackupAt ? new Date(r2Status.nextAutoBackupAt).toLocaleString("en-IN") : "Scheduled every 7 days"}
+              </strong>
+            </div>
+            <div style={{ padding: 12, borderRadius: 10, border: "1px solid #d7e1ef", background: "#f8fafc" }}>
+              <small style={{ color: "#475569", fontWeight: 700, display: "block" }}>Text Data Size &amp; Records</small>
+              <strong style={{ color: "#0b1f44", fontSize: 13.5 }}>
+                {r2Status?.totalRecords || 0} records ({sizeKb})
+              </strong>
+            </div>
+          </div>
+
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <button type="button" className="fees-purple-btn" disabled={saving} onClick={handleRunCloudflareBackup}>
+              <CloudUpload size={15} /> {saving ? "Syncing..." : "Backup to Cloudflare Now (Replace Old)"}
+            </button>
+            <button type="button" className="secondary-button" disabled={saving || !r2Status?.r2Exists} onClick={handleDownloadR2Backup}>
+              <Download size={15} /> Download Latest from Cloudflare (.json)
+            </button>
+            <button type="button" className="secondary-button" disabled={saving} onClick={handleDownloadBackupJson}>
+              <Download size={15} /> Download Local JSON Snapshot
+            </button>
+          </div>
         </section>
+
+        <section className="fees-search-card">
+          <h3 className="erp-card-title">Restore School Data</h3>
+          <p style={{ color: "#475569", fontSize: 13, marginTop: 4 }}>
+            Restore records from the latest Cloudflare R2 backup or upload an exported `.json` backup file. User passwords and uploaded images stay safe.
+          </p>
+          <form onSubmit={handleRestoreBackup} style={{ display: "grid", gap: 12, maxWidth: 640 }}>
+            <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+              <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontWeight: 600, color: "#0b1f44" }}>
+                <input
+                  type="radio"
+                  name="restoreSource"
+                  checked={restoreSource === "r2"}
+                  onChange={() => setRestoreSource("r2")}
+                />
+                Restore from Latest Cloudflare R2 Backup
+              </label>
+              <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontWeight: 600, color: "#0b1f44" }}>
+                <input
+                  type="radio"
+                  name="restoreSource"
+                  checked={restoreSource === "json"}
+                  onChange={() => setRestoreSource("json")}
+                />
+                Restore from Uploaded .JSON File {restoreFileName ? `(${restoreFileName})` : ""}
+              </label>
+            </div>
+
+            {restoreSource === "json" && (
+              <label className="upload-strip" style={{ maxWidth: 360 }}>
+                <Upload size={16} />
+                <span>{restoreFileName || "Choose backup .json file"}</span>
+                <input type="file" accept="application/json,.json" onChange={handleSelectRestoreFile} />
+              </label>
+            )}
+
+            <div className="erp-inline-form">
+              <label className="fees-light-field" style={{ maxWidth: 280 }}>
+                <span>Superadmin Password *</span>
+                <input
+                  type="password"
+                  required
+                  value={restorePassword}
+                  onChange={(e) => setRestorePassword(e.target.value)}
+                  placeholder="Confirm password to restore"
+                />
+              </label>
+              <button type="submit" className="primary-button" disabled={saving}>
+                <RotateCcw size={15} /> {saving ? "Restoring..." : "Restore Backup"}
+              </button>
+            </div>
+          </form>
+        </section>
+
+        {backupLogs.length > 0 && (
+          <section className="fees-results-card">
+            <h3 className="erp-card-title">Recent Cloudflare Backup History</h3>
+            <div className="responsive-table">
+              <table className="fees-purple-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Trigger</th>
+                    <th>Provider</th>
+                    <th>Records</th>
+                    <th>Size</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {backupLogs.map((job) => (
+                    <tr key={job._id || job.id}>
+                      <td>{new Date(job.completedAt || job.createdAt).toLocaleString("en-IN")}</td>
+                      <td>{job.trigger || "manual"}</td>
+                      <td>{job.storageProvider || "cloudflare-r2"}</td>
+                      <td>{job.totalRecords || "-"}</td>
+                      <td>{job.sizeBytes ? `${Math.max(1, Math.round(job.sizeBytes / 1024))} KB` : "-"}</td>
+                      <td className="collect-text-green">{job.status}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
       </div>
     );
   }
@@ -615,8 +820,8 @@ function SimpleErpSubPage() {
     <div className="erp-tools-shell">
       <div className="fees-page-top">
         <div>
-          <h2 style={{ margin: 0, color: "#f9fafb" }}>{config.title}</h2>
-          <p style={{ margin: "4px 0 0", color: "#94a3b8", fontSize: 13 }}>
+          <h2 style={{ margin: 0, color: "#0b1f44" }}>{config.title}</h2>
+          <p style={{ margin: "4px 0 0", color: "#475569", fontSize: 13 }}>
             {config.subtitle}
           </p>
         </div>

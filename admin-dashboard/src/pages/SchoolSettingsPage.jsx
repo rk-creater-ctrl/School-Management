@@ -25,6 +25,8 @@ const emptySettings = {
   academicYear: "",
   idCardFormat: "",
   marksheetFormat: "",
+  smsBalance: 0,
+  whatsappBalance: 0,
   classes: [],
   sections: [],
   subjects: [],
@@ -206,6 +208,8 @@ function SchoolSettingsPage() {
             <Field label="Email" type="email" value={form.email} onChange={(value) => updateForm("email", value)} />
             <Field label="Website" type="url" value={form.website} onChange={(value) => updateForm("website", value)} />
             <Field label="PIN code" value={form.pinCode} onChange={(value) => updateForm("pinCode", value.replace(/\D/g, "").slice(0, 6))} />
+            <Field label="SMS Balance (Credits)" type="number" value={form.smsBalance} onChange={(value) => updateForm("smsBalance", Number(value || 0))} />
+            <Field label="WhatsApp Balance (Credits)" type="number" value={form.whatsappBalance} onChange={(value) => updateForm("whatsappBalance", Number(value || 0))} />
           </div>
 
           <div className="form-grid single">
@@ -301,6 +305,8 @@ function SchoolSettingsPage() {
 function AcademicYearManager() {
   const [years, setYears] = useState([]);
   const [classes, setClasses] = useState([]);
+  const [allStudents, setAllStudents] = useState([]);
+  const [selectedStudentIds, setSelectedStudentIds] = useState([]);
   const [newYear, setNewYear] = useState(getCurrentAcademicYear());
   const [promotion, setPromotion] = useState({
     academicYear: getCurrentAcademicYear(),
@@ -312,7 +318,21 @@ function AcademicYearManager() {
   useEffect(() => {
     loadAcademicYears();
     studentsAPI.getClasses().then((res) => setClasses(res.data || [])).catch(() => setClasses([]));
+    studentsAPI.getAll().then((res) => setAllStudents(res.data || [])).catch(() => setAllStudents([]));
   }, []);
+
+  const promoPool = useMemo(() => {
+    if (!promotion.fromClass) return [];
+    return allStudents.filter(
+      (s) =>
+        s.className === promotion.fromClass &&
+        !["disabled", "inactive"].includes(String(s.status || "").toLowerCase())
+    );
+  }, [allStudents, promotion.fromClass]);
+
+  useEffect(() => {
+    setSelectedStudentIds(promoPool.map((s) => s._id || s.id));
+  }, [promoPool]);
 
   async function loadAcademicYears() {
     try {
@@ -359,14 +379,24 @@ function AcademicYearManager() {
       setStatus("Select from class and to class for promotion.");
       return;
     }
+    if (selectedStudentIds.length === 0) {
+      setStatus("Select at least one student to promote.");
+      return;
+    }
 
-    const ok = window.confirm(`Promote all active students from ${promotion.fromClass} to ${promotion.toClass}?`);
+    const ok = window.confirm(
+      `Promote ${selectedStudentIds.length} selected students from ${promotion.fromClass} to ${promotion.toClass}?`
+    );
     if (!ok) return;
 
     try {
-      const res = await academicYearsAPI.promote(promotion);
+      const res = await academicYearsAPI.promote({
+        ...promotion,
+        studentIds: selectedStudentIds,
+      });
       setStatus(`${res.data.promoted || 0} students promoted.`);
       studentsAPI.getClasses().then((classRes) => setClasses(classRes.data || [])).catch(() => {});
+      studentsAPI.getAll().then((stuRes) => setAllStudents(stuRes.data || [])).catch(() => {});
     } catch (error) {
       setStatus(error.response?.data?.error || "Unable to promote students.");
     }
@@ -427,9 +457,47 @@ function AcademicYearManager() {
               <input value={promotion.toClass} onChange={(event) => setPromotion((current) => ({ ...current, toClass: event.target.value }))} placeholder="Example: 7A" />
             </label>
             <button className="primary-button" type="button" onClick={promoteClass}>
-              Promote Class
+              Promote Selected ({selectedStudentIds.length})
             </button>
           </div>
+          {promotion.fromClass && (
+            <div style={{ marginTop: 12, padding: 12, borderRadius: 10, border: "1px solid #d7e1ef", background: "#f8fafc" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8, flexWrap: "wrap", gap: 8 }}>
+                <strong style={{ fontSize: 13, color: "#0b1f44" }}>
+                  Students in {promotion.fromClass} ({selectedStudentIds.length}/{promoPool.length} selected)
+                </strong>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button type="button" className="secondary-button" onClick={() => setSelectedStudentIds(promoPool.map((s) => s._id || s.id))}>
+                    Select All
+                  </button>
+                  <button type="button" className="secondary-button" onClick={() => setSelectedStudentIds([])}>
+                    Uncheck All
+                  </button>
+                </div>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))", gap: 8, maxHeight: 190, overflow: "auto" }}>
+                {promoPool.map((s) => {
+                  const sid = s._id || s.id;
+                  const checked = selectedStudentIds.includes(sid);
+                  return (
+                    <label key={sid} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 8px", background: "#fff", border: "1px solid #dce5f2", borderRadius: 8, fontSize: 12.5, color: "#0b1f44", cursor: "pointer" }}>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          setSelectedStudentIds((prev) =>
+                            checked ? prev.filter((id) => id !== sid) : [...prev, sid]
+                          )
+                        }
+                      />
+                      <span>{s.name} ({s.admissionNo || "-"})</span>
+                    </label>
+                  );
+                })}
+                {promoPool.length === 0 && <small style={{ color: "#64748b" }}>No active students in this class.</small>}
+              </div>
+            </div>
+          )}
         </section>
       </div>
     </article>
@@ -479,6 +547,8 @@ function normalizeSettings(settings = {}) {
   const normalized = { ...emptySettings, ...settings };
   delete normalized.superadminPassword;
   normalized.academicYear = normalizeAcademicYear(normalized.academicYear);
+  normalized.smsBalance = Number(normalized.smsBalance || 0) || 0;
+  normalized.whatsappBalance = Number(normalized.whatsappBalance || 0) || 0;
   masterGroups.forEach((group) => {
     normalized[group.key] = Array.isArray(normalized[group.key])
       ? normalized[group.key].map((item) => String(item).trim()).filter(Boolean)

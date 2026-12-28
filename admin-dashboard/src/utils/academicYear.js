@@ -1,5 +1,6 @@
 const MAX_ACADEMIC_YEAR_START = 2049;
 const DEFAULT_MIN_ACADEMIC_YEAR_START = 2000;
+const ACTIVE_YEAR_STORAGE_KEY = "sm_active_academic_year";
 
 export function getCurrentAcademicYearStart(date = new Date()) {
   const year = date.getFullYear();
@@ -11,7 +12,29 @@ export function formatAcademicYear(startYear) {
   return `${normalizedStart}-${normalizedStart + 1}`;
 }
 
+export function setSelectedAcademicYear(yearLabel) {
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      if (yearLabel) {
+        window.localStorage.setItem(ACTIVE_YEAR_STORAGE_KEY, normalizeAcademicYear(yearLabel));
+      } else {
+        window.localStorage.removeItem(ACTIVE_YEAR_STORAGE_KEY);
+      }
+    }
+  } catch {
+    // Ignore storage restriction errors
+  }
+}
+
 export function getCurrentAcademicYear(date = new Date()) {
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      const stored = window.localStorage.getItem(ACTIVE_YEAR_STORAGE_KEY);
+      if (stored && /^\d{4}-\d{4}$/.test(stored)) return stored;
+    }
+  } catch {
+    // Ignore storage errors
+  }
   return formatAcademicYear(getCurrentAcademicYearStart(date));
 }
 

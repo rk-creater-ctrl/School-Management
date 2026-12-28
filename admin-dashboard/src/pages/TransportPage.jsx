@@ -2,6 +2,7 @@ import { createElement, useCallback, useEffect, useMemo, useState } from "react"
 import { useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
+  Ban,
   Bus,
   CheckCircle2,
   CircleDollarSign,
@@ -157,17 +158,19 @@ function TransportPage() {
     }
   }
 
-  async function deleteVehicle(vehicle) {
+  async function toggleVehicleStatus(vehicle) {
     if (!canManage) return;
-    const ok = window.confirm(`Delete vehicle ${vehicle.vehicleNo}? Assigned transport fee plans will also be removed.`);
-    if (!ok) return;
-
+    const isCurrentlyInactive = String(vehicle.status || "").toLowerCase() === "inactive";
+    const nextStatus = isCurrentlyInactive ? "Active" : "Inactive";
     try {
-      await transportAPI.removeVehicle(vehicle._id);
-      setStatus("Vehicle deleted.");
+      await transportAPI.updateVehicle(vehicle._id, {
+        ...vehicle,
+        status: nextStatus,
+      });
+      setStatus(`Vehicle ${vehicle.vehicleNo} marked ${nextStatus}.`);
       await loadVehicles();
     } catch (error) {
-      setStatus(error.response?.data?.error || "Unable to delete vehicle.");
+      setStatus(error.response?.data?.error || "Unable to update vehicle status.");
     }
   }
 
@@ -231,8 +234,14 @@ function TransportPage() {
                   <button className="icon-button table-icon-action" type="button" onClick={() => openEditVehicle(vehicle)} aria-label="Edit vehicle">
                     <Edit3 size={15} />
                   </button>
-                  <button className="icon-button table-icon-action danger" type="button" onClick={() => deleteVehicle(vehicle)} aria-label="Delete vehicle">
-                    <Trash2 size={15} />
+                  <button
+                    className="icon-button table-icon-action"
+                    type="button"
+                    onClick={() => toggleVehicleStatus(vehicle)}
+                    title={String(vehicle.status || "").toLowerCase() === "inactive" ? "Enable vehicle" : "Disable vehicle"}
+                    aria-label={String(vehicle.status || "").toLowerCase() === "inactive" ? "Enable vehicle" : "Disable vehicle"}
+                  >
+                    {String(vehicle.status || "").toLowerCase() === "inactive" ? <CheckCircle2 size={15} /> : <Ban size={15} />}
                   </button>
                 </div>
               )}

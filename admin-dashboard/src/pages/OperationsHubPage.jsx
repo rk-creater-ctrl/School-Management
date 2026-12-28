@@ -269,7 +269,7 @@ function OperationsHubPage({ mode = "erp" }) {
       <div className="erp-tools-shell">
         <div className="fees-page-top no-print">
           <div>
-            <h2 style={{ margin: 0, color: "#f9fafb" }}>
+            <h2 style={{ margin: 0, color: "#0b1f44" }}>
               {reportType === "attendance"
                 ? "Attendance Summary Report"
                 : "Student Strength & School Summary"}
@@ -471,7 +471,7 @@ function OperationsHubPage({ mode = "erp" }) {
     <div className="erp-tools-shell">
       <div className="fees-page-top no-print">
         <div>
-          <h2 style={{ margin: 0, color: "#f9fafb" }}>{activeConfig.title}</h2>
+          <h2 style={{ margin: 0, color: "#0b1f44" }}>{activeConfig.title}</h2>
         </div>
         {activeConfig.amountLabel && (
           <div style={{ color: "#0f2744", fontWeight: 700, fontSize: 15 }}>
@@ -581,9 +581,47 @@ function OperationsHubPage({ mode = "erp" }) {
               />
             </label>
 
-            <button type="submit" className="fees-purple-btn" disabled={saving}>
+              <button type="submit" className="fees-purple-btn" disabled={saving}>
               <Plus size={14} /> Add Entry
             </button>
+            {section === "communicate" && (
+              <button
+                type="button"
+                className="primary-button"
+                disabled={saving || students.length === 0}
+                onClick={async () => {
+                  const pool = selectedClass
+                    ? students.filter((s) => s.className === selectedClass)
+                    : students;
+                  const phones = pool
+                    .map((s) => String(s.mobileNo || s.mobile || "").replace(/\D/g, ""))
+                    .filter((p) => p.length >= 10);
+                  const msg = entryForm.note.trim() || entryForm.title.trim();
+                  if (!phones.length || !msg) {
+                    setError("Enter a message and ensure students in the selected class have mobile numbers.");
+                    return;
+                  }
+                  try {
+                    setSaving(true);
+                    setError("");
+                    const res = await erpAPI.sendSms({
+                      phones,
+                      message: msg,
+                      audience: selectedClass || "All Classes",
+                      title: entryForm.title.trim() || "SMS Broadcast",
+                    });
+                    setStatusMessage(`SMS sent to ${res.data?.count || phones.length} numbers via Fast2SMS.`);
+                    await reloadRecords();
+                  } catch (err) {
+                    setError(err.response?.data?.error || "Failed to send SMS.");
+                  } finally {
+                    setSaving(false);
+                  }
+                }}
+              >
+                Send Live SMS ({(selectedClass ? students.filter((s) => s.className === selectedClass) : students).filter((s) => String(s.mobileNo || "").replace(/\D/g, "").length >= 10).length})
+              </button>
+            )}
           </form>
         </section>
       )}

@@ -41,10 +41,20 @@ export const authAPI = {
 export const erpAPI = {
   analytics: (params) => api.get("/erp/analytics", { params }),
   auditLogs: (params) => api.get("/erp/audit-logs", { params }),
+  sendSms: (data) => api.post("/erp/communicate/send-sms", data),
   list: (module) => api.get(`/erp/${module}`),
   create: (module, data) => api.post(`/erp/${module}`, data),
   update: (module, id, data) => api.put(`/erp/${module}/${id}`, data),
   remove: (module, id) => api.delete(`/erp/${module}/${id}`),
+};
+
+export const systemAPI = {
+  getBackups: () => api.get("/system/backups"),
+  getBackupStatus: () => api.get("/system/backups/status"),
+  runCloudflareBackup: () => api.post("/system/backups/run"),
+  downloadLocalBackup: () => api.get("/system/backups/export", { responseType: "blob" }),
+  downloadR2Backup: () => api.get("/system/backups/download-r2", { responseType: "blob" }),
+  restoreBackup: (data) => api.post("/system/backups/restore", data),
 };
 
 export const uploadsAPI = {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Download, Eye, Globe2, Mail, Phone, Search, Trash2, X } from "lucide-react";
+import { Archive, Download, Eye, Globe2, Mail, Phone, Search, X } from "lucide-react";
 import { websiteLeadsAPI } from "../api";
 import { getStoredUser } from "../permissions";
 
@@ -97,16 +97,15 @@ function WebsiteLeadsPage() {
     }
   }
 
-  async function deleteLead(lead) {
-    if (!canDelete || !window.confirm(`Delete ${lead.referenceNo}?`)) return;
-
+  async function archiveLead(lead) {
+    if (!canDelete) return;
     try {
-      await websiteLeadsAPI.remove(lead._id);
-      setLeads((current) => current.filter((item) => item._id !== lead._id));
+      const res = await websiteLeadsAPI.update(lead._id, { status: "closed" });
+      setLeads((current) => current.map((item) => (item._id === lead._id ? res.data : item)));
       setSelectedLead(null);
-      setStatus("Lead deleted.");
+      setStatus("Lead marked closed.");
     } catch (error) {
-      setStatus(error.response?.data?.error || "Unable to delete lead.");
+      setStatus(error.response?.data?.error || "Unable to archive lead.");
     }
   }
 
@@ -218,9 +217,9 @@ function WebsiteLeadsPage() {
                     <button className="icon-button table-icon-action" type="button" onClick={() => openLead(lead)} aria-label="View lead" title="View">
                       <Eye size={15} />
                     </button>
-                    {canDelete && (
-                      <button className="icon-button table-icon-action danger" type="button" onClick={() => deleteLead(lead)} aria-label="Delete lead" title="Delete">
-                        <Trash2 size={15} />
+                    {canDelete && lead.status !== "closed" && (
+                      <button className="icon-button table-icon-action" type="button" onClick={() => archiveLead(lead)} aria-label="Close lead" title="Close / Archive">
+                        <Archive size={15} />
                       </button>
                     )}
                   </div>
@@ -291,9 +290,9 @@ function WebsiteLeadsPage() {
 
             <div className="module-actions">
               <button className="primary-button" type="submit">Save Lead</button>
-              {canDelete && (
-                <button className="secondary-button danger-button" type="button" onClick={() => deleteLead(selectedLead)}>
-                  <Trash2 size={18} /> Delete
+              {canDelete && selectedLead.status !== "closed" && (
+                <button className="secondary-button" type="button" onClick={() => archiveLead(selectedLead)}>
+                  <Archive size={18} /> Mark Closed
                 </button>
               )}
             </div>

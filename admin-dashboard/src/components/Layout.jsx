@@ -42,7 +42,7 @@ import {
 } from "lucide-react";
 import { authAPI, erpAPI } from "../api";
 import { canUseRole } from "../permissions";
-import { getCurrentAcademicYear } from "../utils/academicYear";
+import { getAcademicYearOptions, getCurrentAcademicYear, setSelectedAcademicYear } from "../utils/academicYear";
 import { clearActiveSession, getSessionUser, updateActiveUser } from "../utils/session";
 
 const fallbackUser = {
@@ -213,10 +213,10 @@ const sidebarSections = [
       { to: "/results", label: "MARKS (SINGLE SUBJECT)", roles: ["exams.view"] },
       { to: "/manage/exams/marks-all", label: "MARKS (ALL-SUBJECT)", roles: ["exams.view"] },
       { to: "/manage/exams/admit-notes", label: "ADMITCARD NOTES", roles: ["exams.view"] },
-      { to: "/documents", label: "PRINT ADMITCARD", roles: ["documents.view", "exams.view"] },
+      { to: "/documents?tab=admitcard", label: "PRINT ADMITCARD", roles: ["documents.view", "exams.view"] },
       { to: "/students/tools/class", label: "ROLL NUMBER UPDATE", roles: ["students.edit", "students.manage"] },
       { to: "/attendance", label: "INSERT ATTENDANCE", roles: ["attendance.view"] },
-      { to: "/documents", label: "PRINT MARKSHEET", roles: ["documents.view", "exams.view"] },
+      { to: "/documents?tab=marksheet", label: "PRINT MARKSHEET", roles: ["documents.view", "exams.view"] },
       { to: "/results", label: "EXAM RESULT", roles: ["exams.view"] },
       { to: "/manage/exams/grades", label: "GRADE", roles: ["exams.view"] },
     ],
@@ -236,9 +236,9 @@ const sidebarSections = [
     label: "CERTIFICATES",
     icon: Award,
     items: [
-      { to: "/documents", label: "STUDENT CERTIFICATES", roles: ["documents.view"] },
-      { to: "/documents", label: "GENERATE TC", roles: ["documents.view"] },
-      { to: "/documents", label: "GENERATE CC", roles: ["documents.view"] },
+      { to: "/documents?tab=character", label: "STUDENT CERTIFICATES", roles: ["documents.view"] },
+      { to: "/documents?tab=tc", label: "GENERATE TC", roles: ["documents.view"] },
+      { to: "/documents?tab=character", label: "GENERATE CC", roles: ["documents.view"] },
       { to: "/manage/certificates/issue", label: "ISSUE CERTIFICATE", roles: ["documents.view"] },
       { to: "/manage/certificates/issued", label: "ISSUE CERTIFICATE LIST", roles: ["documents.view"] },
     ],
@@ -354,10 +354,10 @@ const sidebarSections = [
     icon: LayoutGrid,
     items: [
       { to: "/school-settings", label: "FEE RECEIPT SETTING", roles: ["settings.manage"] },
-      { to: "/documents", label: "ADMITCARD", roles: ["documents.view"] },
+      { to: "/documents?tab=admitcard", label: "ADMITCARD", roles: ["documents.view"] },
       { to: "/erp/id-cards?type=student", label: "STUDENT ID CARD", roles: ["students.view", "documents.view"] },
       { to: "/erp/id-cards?type=staff", label: "STAFF ID CARD", roles: ["staff.view", "documents.view"] },
-      { to: "/documents", label: "MARKSHEET", roles: ["documents.view"] },
+      { to: "/documents?tab=marksheet", label: "MARKSHEET", roles: ["documents.view"] },
     ],
   },
   {
@@ -388,7 +388,10 @@ const sidebarSections = [
   },
 ];
 
-function isPathMatch(pathname, target) {
+function isPathMatch(pathname, target, search = "") {
+  if (target.includes("?")) {
+    return `${pathname}${search}` === target;
+  }
   if (target === "/") return pathname === "/";
   if (target === "/students") {
     return pathname === "/students" || (/^\/students\/[^/]+(\/edit)?$/.test(pathname) && !pathname.startsWith("/students/tools") && pathname !== "/students/new");
@@ -480,12 +483,12 @@ function AdminLayout() {
   const activeSectionIds = useMemo(() => {
     const matched = new Set();
     for (const section of visibleSections) {
-      if (section.items?.some((item) => isPathMatch(location.pathname, item.to))) {
+      if (section.items?.some((item) => isPathMatch(location.pathname, item.to, location.search))) {
         matched.add(section.id);
       }
     }
     return matched;
-  }, [location.pathname, visibleSections]);
+  }, [location.pathname, location.search, visibleSections]);
 
   function isSectionExpanded(section) {
     if (menuSearch.trim()) return true;
@@ -509,9 +512,17 @@ function AdminLayout() {
     );
     const bestMatch = [...allItems]
       .sort((a, b) => b.to.length - a.to.length)
-      .find((item) => isPathMatch(location.pathname, item.to));
+      .find((item) => isPathMatch(location.pathname, item.to, location.search));
     return bestMatch?.label || "School ERP";
-  }, [location.pathname, visibleSections]);
+  }, [location.pathname, location.search, visibleSections]);
+
+  function changeActiveSession(nextYear) {
+    setSelectedAcademicYear(nextYear);
+    const updated = { ...currentUser, academicYear: nextYear };
+    setCurrentUser(updated);
+    updateActiveUser(updated);
+    window.location.reload();
+  }
 
   function signOut() {
     clearActiveSession();
@@ -628,7 +639,7 @@ function AdminLayout() {
                 {!collapsed && expanded && (
                   <div className="nav-accordion-sublist">
                     {section.items.map((item) => {
-                      const active = isPathMatch(location.pathname, item.to);
+                      const active = isPathMatch(location.pathname, item.to, location.search);
                       return (
                         <NavLink
                           key={`${section.id}-${item.to}-${item.label}`}
@@ -663,7 +674,18 @@ function AdminLayout() {
       <div className="main-frame" ref={mainFrameRef}>
         <header className="topbar">
           <div>
-            <span className="eyebrow">{currentUser.academicYear}</span>
+            <select
+              aria-label="Active Academic Year"
+              className="topbar-year-select"
+              value={currentUser.academicYear || getCurrentAcademicYear()}
+              onChange={(e) => changeActiveSession(e.target.value)}
+            >
+              {getAcademicYearOptions(currentUser.academicYear || getCurrentAcademicYear(), { past: 2, future: 2 }).map((opt) => (
+                <option key={opt.label} value={opt.label}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
             <h1>{pageTitle}</h1>
           </div>
           <div className="topbar-actions">

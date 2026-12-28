@@ -1,46 +1,47 @@
 // import "./App.css";
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { Routes, Route, Navigate, useParams } from "react-router-dom";
 import Layout from "./components/Layout";
-import DashboardPage from "./pages/DashboardPage";
-import StudentsPage from "./pages/StudentsPage";
-import StudentFormPage from "./pages/StudentFormPage";
-import ClassesPage from "./pages/ClassesPage";
-import ClassFormPage from "./pages/ClassFormPage";
-import ClassDetailPage from "./pages/ClassDetailPage";
-import FeesPage from "./pages/FeesPage";
-import FeeDetailPage from "./pages/FeeDetailPage";
-import AttendancePage from "./pages/AttendancePage";
-import AttendanceDetailPage from "./pages/AttendanceDetailPage";
 import LoginPage from "./pages/LoginPage";
-import ModulePage from "./pages/ModulePage";
-import DocumentsPage from "./pages/DocumentsPage";
-import NoticesPage from "./pages/NoticesPage";
-import ProfilePage from "./pages/ProfilePage";
-import NotificationCenterPage from "./pages/NotificationCenterPage";
-import FeeCollectionsPage from "./pages/FeeCollectionsPage";
-import UserManagementPage from "./pages/UserManagementPage";
-import StudentProfilePage from "./pages/StudentProfilePage";
-import StaffAttendancePage from "./pages/StaffAttendancePage";
-import SchoolSettingsPage from "./pages/SchoolSettingsPage";
-import AuditLogPage from "./pages/AuditLogPage";
-import TeacherWorkspacePage from "./pages/TeacherWorkspacePage";
-import StaffPayrollPage from "./pages/StaffPayrollPage";
-import StaffDirectoryPage from "./pages/StaffDirectoryPage";
-import TransportPage from "./pages/TransportPage";
-import TransportStudentRecordPage from "./pages/TransportStudentRecordPage";
-import TransportVehicleDetailPage from "./pages/TransportVehicleDetailPage";
-import WebsiteLeadsPage from "./pages/WebsiteLeadsPage";
-import ResultsPage from "./pages/ResultsPage";
-import StudentToolsPage from "./pages/StudentToolsPage";
-import StaffToolsPage from "./pages/StaffToolsPage";
-import SalaryToolsPage from "./pages/SalaryToolsPage";
-import FeesConfigPage from "./pages/FeesConfigPage";
-import OperationsHubPage from "./pages/OperationsHubPage";
-import StaffProfilePage from "./pages/StaffProfilePage";
-import ExpensesManagerPage from "./pages/ExpensesManagerPage";
-import LibraryManagerPage from "./pages/LibraryManagerPage";
-import SimpleErpSubPage from "./pages/SimpleErpSubPage";
+import DashboardPage from "./pages/DashboardPage";
+
+const StudentsPage = lazy(() => import("./pages/StudentsPage"));
+const StudentFormPage = lazy(() => import("./pages/StudentFormPage"));
+const ClassesPage = lazy(() => import("./pages/ClassesPage"));
+const ClassFormPage = lazy(() => import("./pages/ClassFormPage"));
+const ClassDetailPage = lazy(() => import("./pages/ClassDetailPage"));
+const FeesPage = lazy(() => import("./pages/FeesPage"));
+const FeeDetailPage = lazy(() => import("./pages/FeeDetailPage"));
+const AttendancePage = lazy(() => import("./pages/AttendancePage"));
+const AttendanceDetailPage = lazy(() => import("./pages/AttendanceDetailPage"));
+const ModulePage = lazy(() => import("./pages/ModulePage"));
+const DocumentsPage = lazy(() => import("./pages/DocumentsPage"));
+const NoticesPage = lazy(() => import("./pages/NoticesPage"));
+const ProfilePage = lazy(() => import("./pages/ProfilePage"));
+const NotificationCenterPage = lazy(() => import("./pages/NotificationCenterPage"));
+const FeeCollectionsPage = lazy(() => import("./pages/FeeCollectionsPage"));
+const UserManagementPage = lazy(() => import("./pages/UserManagementPage"));
+const StudentProfilePage = lazy(() => import("./pages/StudentProfilePage"));
+const StaffAttendancePage = lazy(() => import("./pages/StaffAttendancePage"));
+const SchoolSettingsPage = lazy(() => import("./pages/SchoolSettingsPage"));
+const AuditLogPage = lazy(() => import("./pages/AuditLogPage"));
+const TeacherWorkspacePage = lazy(() => import("./pages/TeacherWorkspacePage"));
+const StaffPayrollPage = lazy(() => import("./pages/StaffPayrollPage"));
+const StaffDirectoryPage = lazy(() => import("./pages/StaffDirectoryPage"));
+const TransportPage = lazy(() => import("./pages/TransportPage"));
+const TransportStudentRecordPage = lazy(() => import("./pages/TransportStudentRecordPage"));
+const TransportVehicleDetailPage = lazy(() => import("./pages/TransportVehicleDetailPage"));
+const WebsiteLeadsPage = lazy(() => import("./pages/WebsiteLeadsPage"));
+const ResultsPage = lazy(() => import("./pages/ResultsPage"));
+const StudentToolsPage = lazy(() => import("./pages/StudentToolsPage"));
+const StaffToolsPage = lazy(() => import("./pages/StaffToolsPage"));
+const SalaryToolsPage = lazy(() => import("./pages/SalaryToolsPage"));
+const FeesConfigPage = lazy(() => import("./pages/FeesConfigPage"));
+const OperationsHubPage = lazy(() => import("./pages/OperationsHubPage"));
+const StaffProfilePage = lazy(() => import("./pages/StaffProfilePage"));
+const ExpensesManagerPage = lazy(() => import("./pages/ExpensesManagerPage"));
+const LibraryManagerPage = lazy(() => import("./pages/LibraryManagerPage"));
+const SimpleErpSubPage = lazy(() => import("./pages/SimpleErpSubPage"));
 import { authAPI, erpAPI } from "./api";
 import { allRoles, canUseRole, getStoredUser, hasSession, moduleRoles } from "./permissions";
 import { applySchoolBranding } from "./utils/branding";
@@ -66,7 +67,8 @@ function App() {
   }, []);
 
   return (
-    <Routes>
+    <Suspense fallback={<div className="auth-checking">Loading ERP module...</div>}>
+      <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/" element={<RequireAuth><Layout /></RequireAuth>}>
         <Route index element={<RequireRole roles={allRoles}><DashboardPage /></RequireRole>} />
@@ -115,6 +117,7 @@ function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
+    </Suspense>
   );
 }
 

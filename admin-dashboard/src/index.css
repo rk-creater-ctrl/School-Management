@@ -421,6 +421,19 @@ option {
   scrollbar-width: auto;
   scrollbar-color: rgba(56, 189, 248, 0.6) rgba(15, 23, 42, 0.55);
 }
+.topbar-year-select {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  margin-bottom: 4px;
+}
+
 .topbar {
   flex: 0 0 auto;
   min-height: 76px;

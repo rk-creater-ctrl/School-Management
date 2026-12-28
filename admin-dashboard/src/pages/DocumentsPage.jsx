@@ -1,10 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { BadgeCheck, FileText, IdCard, Printer, ScrollText, Trash2, Upload, Users } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { BadgeCheck, FileBadge, FileCheck2, FileText, IdCard, Printer, ScrollText, Trash2, Upload, Users } from "lucide-react";
 import { erpAPI, studentsAPI, uploadsAPI } from "../api";
 import MarksheetTemplate from "../components/MarksheetTemplate";
-import { getSchoolNameForClass, resolveMediaUrl } from "../utils/branding";
+import { getCurrentAcademicYear } from "../utils/academicYear";
+import { getSchoolLogoForClass, getSchoolNameForClass, resolveMediaUrl } from "../utils/branding";
 import { mergeClassOptions } from "../utils/classes";
 import { calculateMarksheetTotals, normalizeSubjectRow } from "../utils/marksheet";
+
+const validTabs = new Set(["marksheet", "admitcard", "idcard", "parentcard", "tc", "character"]);
 
 const createDefaultMarksheetSubject = () => ({
   subjectCode: "",
@@ -23,7 +27,12 @@ const createDefaultMarksheetSubject = () => ({
 const defaultSubjects = Array.from({ length: 6 }, createDefaultMarksheetSubject);
 
 function DocumentsPage() {
-  const [activeTab, setActiveTab] = useState("marksheet");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTabParam = String(searchParams.get("tab") || "marksheet").toLowerCase();
+  const [activeTab, setActiveTab] = useState(validTabs.has(initialTabParam) ? initialTabParam : "marksheet");
+  const [batchClass, setBatchClass] = useState("");
+  const [batchMode, setBatchMode] = useState(false);
+
   const [marksheetPhoto, setMarksheetPhoto] = useState("");
   const [idPhoto, setIdPhoto] = useState("");
   const [parentPhoto, setParentPhoto] = useState("");
@@ -53,6 +62,9 @@ function DocumentsPage() {
     medium: "ENGLISH",
     envGrade: "",
     examMonth: "",
+    examDateRange: "",
+    examCenter: "",
+    admitNotes: "Bring this Admit Card & School ID Card daily to the examination hall.",
     address: "",
     parentName: "",
     parentRelation: "Father",
@@ -60,12 +72,30 @@ function DocumentsPage() {
     parentCardNo: "",
     parentValidUntil: "",
     examName: "",
-    academicYear: "",
+    academicYear: getCurrentAcademicYear(),
     certificateNo: "",
+    tcNo: "",
+    tcReason: "Parent Request / Transfer",
+    tcPromotionStatus: "Promoted to next class",
     issueDate: new Date().toISOString().slice(0, 10),
     conduct: "Good",
   });
   const [subjects, setSubjects] = useState(defaultSubjects);
+
+  useEffect(() => {
+    const param = String(searchParams.get("tab") || "").toLowerCase();
+    if (validTabs.has(param) && param !== activeTab) {
+      setActiveTab(param);
+    }
+  }, [activeTab, searchParams]);
+
+  function selectTab(nextTab) {
+    setActiveTab(nextTab);
+    setSearchParams({ tab: nextTab });
+    if (nextTab !== "marksheet" && nextTab !== "admitcard") {
+      setBatchMode(false);
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -94,6 +124,15 @@ function DocumentsPage() {
     () => ({ ...student, schoolName: printedSchoolName }),
     [printedSchoolName, student]
   );
+
+  const batchStudents = useMemo(() => {
+    if (!batchMode || !batchClass) return [];
+    return savedStudents.filter(
+      (s) =>
+        s.className === batchClass &&
+        !["disabled", "inactive"].includes(String(s.status || "").toLowerCase())
+    );
+  }, [batchClass, batchMode, savedStudents]);
 
   function updateStudent(field, value) {
     setStudent((current) => ({ ...current, [field]: value }));
@@ -126,6 +165,7 @@ function DocumentsPage() {
       parentMobile: saved.guardian?.phone || saved.mobileNo || "",
     }));
     setMarksheetPhoto(saved.photoUrl || "");
+    setIdPhoto(saved.photoUrl || "");
   }
 
   function selectSavedResult(resultId) {
@@ -165,18 +205,20 @@ function DocumentsPage() {
   }
 
   function removeSubject(index) {
-    setSubjects((current) => current.filter((_, rowIndex) => rowIndex !== index));
+    setSubjects((current) => (current.length > 1 ? current.filter((_, rowIndex) => rowIndex !== index) : current));
   }
 
   async function handleMarksheetPhoto(event) {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
+    const localUrl = URL.createObjectURL(file);
+    setMarksheetPhoto(localUrl);
     try {
       const res = await uploadsAPI.profilePhoto(file);
-      setMarksheetPhoto(res.data?.fileUrl || URL.createObjectURL(file));
+      if (res.data?.fileUrl) setMarksheetPhoto(res.data.fileUrl);
     } catch {
-      setMarksheetPhoto(URL.createObjectURL(file));
+      // Keep local preview if upload fails
     }
   }
 
@@ -195,30 +237,65 @@ function DocumentsPage() {
       <section className="module-hero no-print">
         <div>
           <span className="eyebrow">Documents</span>
-          <h2>Generate marksheets, ID cards, parent cards, and certificates.</h2>
-          <p>Create printable school records with student details, marks, photo, parent details, mobile number, DOB, and 10 digit student code.</p>
+          <h2>Marksheets, Admit Cards, ID Cards &amp; Certificates</h2>
+          <p>Print single records or batch-print Admit Cards and Marksheets for an entire class.</p>
         </div>
         <div className="module-actions">
-          <button className={activeTab === "marksheet" ? "primary-button" : "secondary-button"} onClick={() => setActiveTab("marksheet")}>
-            <FileText size={18} /> Marksheet
+          <button className={activeTab === "marksheet" ? "primary-button" : "secondary-button"} onClick={() => selectTab("marksheet")}>
+            <FileText size={17} /> Marksheet
           </button>
-          <button className={activeTab === "idcard" ? "primary-button" : "secondary-button"} onClick={() => setActiveTab("idcard")}>
-            <IdCard size={18} /> ID Card
+          <button className={activeTab === "admitcard" ? "primary-button" : "secondary-button"} onClick={() => selectTab("admitcard")}>
+            <FileCheck2 size={17} /> Admit Card
           </button>
-          <button className={activeTab === "parentcard" ? "primary-button" : "secondary-button"} onClick={() => setActiveTab("parentcard")}>
-            <Users size={18} /> Parent Card
+          <button className={activeTab === "idcard" ? "primary-button" : "secondary-button"} onClick={() => selectTab("idcard")}>
+            <IdCard size={17} /> ID Card
           </button>
-          <button className={activeTab === "character" ? "primary-button" : "secondary-button"} onClick={() => setActiveTab("character")}>
-            <ScrollText size={18} /> Character Certificate
+          <button className={activeTab === "parentcard" ? "primary-button" : "secondary-button"} onClick={() => selectTab("parentcard")}>
+            <Users size={17} /> Parent Card
           </button>
-          <button className="secondary-button" onClick={printDocument}>
-            <Printer size={18} /> Print
+          <button className={activeTab === "tc" ? "primary-button" : "secondary-button"} onClick={() => selectTab("tc")}>
+            <FileBadge size={17} /> Transfer Cert (TC)
+          </button>
+          <button className={activeTab === "character" ? "primary-button" : "secondary-button"} onClick={() => selectTab("character")}>
+            <ScrollText size={17} /> Character Cert
+          </button>
+          <button className="primary-button" onClick={printDocument}>
+            <Printer size={17} /> Print
           </button>
         </div>
       </section>
 
       <section className="document-workspace">
         <aside className="chart-card no-print">
+          {(activeTab === "marksheet" || activeTab === "admitcard") && (
+            <div style={{ marginBottom: 14, padding: 12, borderRadius: 10, border: "1px solid #bfdbfe", background: "#eff6ff" }}>
+              <label style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 700, color: "#0b1f44", cursor: "pointer" }}>
+                <input
+                  type="checkbox"
+                  checked={batchMode}
+                  onChange={(e) => setBatchMode(e.target.checked)}
+                />
+                <span>Batch Print Entire Class ({activeTab === "admitcard" ? "Admit Cards" : "Marksheets"})</span>
+              </label>
+              {batchMode && (
+                <div style={{ marginTop: 10, display: "grid", gap: 8 }}>
+                  <label className="field">
+                    <span>Select Class to Batch Print</span>
+                    <select value={batchClass} onChange={(e) => setBatchClass(e.target.value)}>
+                      <option value="">Select Class</option>
+                      {mergeClassOptions([], savedStudents).map((cls) => (
+                        <option key={cls} value={cls}>{cls}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <small style={{ color: "#1d4ed8", fontWeight: 600 }}>
+                    {batchClass ? `${batchStudents.length} active students ready to print.` : "Choose a class above."}
+                  </small>
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="section-heading">
             <div>
               <span className="eyebrow">Student details</span>
@@ -259,6 +336,16 @@ function DocumentsPage() {
             </label>
             <Field label="Roll no." value={student.rollNo} onChange={(value) => updateStudent("rollNo", value)} />
           </div>
+
+          {activeTab === "admitcard" && (
+            <div className="form-grid" style={{ marginTop: 12 }}>
+              <Field label="Exam Name" value={student.examName} onChange={(value) => updateStudent("examName", value)} />
+              <Field label="Exam Dates / Schedule" value={student.examDateRange} onChange={(value) => updateStudent("examDateRange", value)} />
+              <Field label="Exam Center / Room" value={student.examCenter} onChange={(value) => updateStudent("examCenter", value)} />
+              <Field label="Academic Session" value={student.academicYear} onChange={(value) => updateStudent("academicYear", value)} />
+              <Field label="Instructions / Note" value={student.admitNotes} onChange={(value) => updateStudent("admitNotes", value)} />
+            </div>
+          )}
 
           {activeTab === "marksheet" && (
             <>
@@ -360,6 +447,17 @@ function DocumentsPage() {
             </>
           )}
 
+          {activeTab === "tc" && (
+            <div className="form-grid" style={{ marginTop: 12 }}>
+              <Field label="TC No." value={student.tcNo} onChange={(value) => updateStudent("tcNo", value.toUpperCase())} />
+              <Field label="Issue date" type="date" value={student.issueDate} onChange={(value) => updateStudent("issueDate", value)} />
+              <Field label="Academic year" value={student.academicYear} onChange={(value) => updateStudent("academicYear", value)} />
+              <Field label="Promotion / Result Status" value={student.tcPromotionStatus} onChange={(value) => updateStudent("tcPromotionStatus", value)} />
+              <Field label="Reason for leaving" value={student.tcReason} onChange={(value) => updateStudent("tcReason", value)} />
+              <Field label="Conduct" value={student.conduct} onChange={(value) => updateStudent("conduct", value)} />
+            </div>
+          )}
+
           {activeTab === "character" && (
             <div className="form-grid">
               <Field label="Certificate no." value={student.certificateNo} onChange={(value) => updateStudent("certificateNo", value.toUpperCase())} />
@@ -371,7 +469,56 @@ function DocumentsPage() {
         </aside>
 
         <main className="document-preview">
-          {activeTab === "marksheet" ? (
+          {batchMode && (activeTab === "marksheet" || activeTab === "admitcard") ? (
+            <div style={{ display: "grid", gap: 20 }}>
+              {batchStudents.length === 0 ? (
+                <div className="empty-state">Select a class with active students to batch print.</div>
+              ) : (
+                batchStudents.map((stu, idx) => {
+                  const sid = String(stu._id || stu.id);
+                  const latestRes = savedResults.find((r) => r.payload?.studentId === sid);
+                  const stuSubjects = latestRes?.payload?.subjects?.length
+                    ? latestRes.payload.subjects.map((row) => normalizeSubjectRow(row))
+                    : subjects;
+                  const stuTotals = calculateMarksheetTotals(stuSubjects);
+                  const stuObj = {
+                    ...student,
+                    name: stu.name || "",
+                    fatherName: stu.fatherName || "",
+                    motherName: stu.motherName || "",
+                    mobile: stu.mobileNo || stu.guardian?.phone || "",
+                    dob: stu.dob ? String(stu.dob).slice(0, 10) : "",
+                    studentCode: stu.studentCode || stu.admissionNo || "",
+                    className: stu.className || "",
+                    section: stu.section || "",
+                    rollNo: stu.rollNo || String(idx + 1),
+                    enrolmentNo: stu.enrolmentNo || stu.admissionNo || "",
+                    sssmid: stu.sssmid || stu.childId || "",
+                    apaarId: stu.apaarId || "",
+                    scholarNo: stu.scholarNo || stu.studentCode || "",
+                    medium: stu.medium || schoolSettings.defaultMedium || student.medium || "ENGLISH",
+                    schoolName: getSchoolNameForClass(schoolSettings, stu.className),
+                  };
+
+                  return (
+                    <div key={sid} style={{ pageBreakAfter: "always", breakAfter: "page" }}>
+                      {activeTab === "admitcard" ? (
+                        <AdmitCardPreview student={stuObj} settings={schoolSettings} photo={stu.photoUrl || ""} />
+                      ) : (
+                        <Marksheet
+                          student={stuObj}
+                          subjects={stuSubjects}
+                          totals={stuTotals}
+                          settings={schoolSettings}
+                          photo={stu.photoUrl || ""}
+                        />
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          ) : activeTab === "marksheet" ? (
             <Marksheet
               student={documentStudent}
               subjects={subjects}
@@ -379,10 +526,14 @@ function DocumentsPage() {
               settings={schoolSettings}
               photo={marksheetPhoto}
             />
+          ) : activeTab === "admitcard" ? (
+            <AdmitCardPreview student={documentStudent} settings={schoolSettings} photo={marksheetPhoto || idPhoto} />
           ) : activeTab === "idcard" ? (
             <IdCardPreview student={documentStudent} photo={idPhoto} />
           ) : activeTab === "parentcard" ? (
             <ParentCardPreview student={documentStudent} photo={parentPhoto} />
+          ) : activeTab === "tc" ? (
+            <TransferCertificate student={documentStudent} settings={schoolSettings} />
           ) : (
             <CharacterCertificate student={documentStudent} />
           )}
@@ -398,6 +549,97 @@ function Field({ label, value, onChange, type = "text", maxLength }) {
       <span>{label}</span>
       <input type={type} value={value} maxLength={maxLength} onChange={(event) => onChange(event.target.value)} />
     </label>
+  );
+}
+
+function AdmitCardPreview({ student, settings, photo }) {
+  const logo = resolveMediaUrl(getSchoolLogoForClass(settings, student.className) || settings?.logoUrl || "");
+  return (
+    <article className="marksheet-paper character-certificate print-area" style={{ maxWidth: 760 }}>
+      <header className="document-header" style={{ justifyContent: "space-between", alignItems: "center" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          {logo && <img src={logo} alt="School Logo" style={{ width: 54, height: 54, objectFit: "contain" }} />}
+          <div>
+            <h2>{student.schoolName}</h2>
+            <p>EXAMINATION ADMIT CARD ({student.academicYear || "-"})</p>
+          </div>
+        </div>
+        <div className="photo-box" style={{ width: 72, height: 84, flexShrink: 0 }}>
+          {photo ? <img src={resolveMediaUrl(photo)} alt="" /> : <span>Photo</span>}
+        </div>
+      </header>
+
+      <div className="document-meta">
+        <span>Student Name: <strong>{student.name || "-"}</strong></span>
+        <span>Roll No: <strong>{student.rollNo || "-"}</strong></span>
+        <span>Class / Sec: <strong>{student.className || "-"} {student.section ? `(${student.section})` : ""}</strong></span>
+        <span>Father&apos;s Name: <strong>{student.fatherName || "-"}</strong></span>
+        <span>Adm / Code: <strong>{student.studentCode || student.enrolmentNo || "-"}</strong></span>
+        <span>Exam: <strong>{student.examName || student.examMonth || "Annual Examination"}</strong></span>
+        <span>Schedule: <strong>{student.examDateRange || "-"}</strong></span>
+        <span>Center / Room: <strong>{student.examCenter || student.schoolName}</strong></span>
+      </div>
+
+      {student.admitNotes && (
+        <section className="certificate-body" style={{ paddingTop: 6, paddingBottom: 6 }}>
+          <p style={{ fontSize: 13 }}><strong>Instructions:</strong> {student.admitNotes}</p>
+        </section>
+      )}
+
+      <footer className="certificate-signature">
+        <span>Class Teacher Signature</span>
+        <strong>Principal / Seal Signature</strong>
+      </footer>
+    </article>
+  );
+}
+
+function TransferCertificate({ student, settings }) {
+  const logo = resolveMediaUrl(getSchoolLogoForClass(settings, student.className) || settings?.logoUrl || "");
+  return (
+    <article className="marksheet-paper character-certificate print-area">
+      <header className="document-header">
+        {logo ? <img src={logo} alt="School Logo" style={{ width: 54, height: 54, objectFit: "contain" }} /> : <FileBadge size={34} />}
+        <div>
+          <h2>{student.schoolName}</h2>
+          <p>TRANSFER CERTIFICATE (T.C.)</p>
+        </div>
+      </header>
+
+      <div className="document-meta">
+        <span>T.C. No: <strong>{student.tcNo || student.certificateNo || "-"}</strong></span>
+        <span>Admission No / Code: <strong>{student.studentCode || student.enrolmentNo || "-"}</strong></span>
+        <span>Issue Date: <strong>{student.issueDate || "-"}</strong></span>
+        <span>Academic Session: <strong>{student.academicYear || "-"}</strong></span>
+      </div>
+
+      <section className="certificate-body">
+        <p>
+          1. Name of Student: <strong>{student.name || "-"}</strong> &nbsp;|&nbsp;
+          Father&apos;s Name: <strong>{student.fatherName || "-"}</strong> &nbsp;|&nbsp;
+          Mother&apos;s Name: <strong>{student.motherName || "-"}</strong>
+        </p>
+        <p>
+          2. Date of Birth (as per Admission Register): <strong>{student.dob || "-"}</strong>
+        </p>
+        <p>
+          3. Class in which student last studied: <strong>{student.className || "-"}</strong> &nbsp;|&nbsp;
+          Promotion / Result Status: <strong>{student.tcPromotionStatus || "Promoted"}</strong>
+        </p>
+        <p>
+          4. General Conduct: <strong>{student.conduct || "Good"}</strong> &nbsp;|&nbsp;
+          Reason for Leaving: <strong>{student.tcReason || "Parent Request"}</strong>
+        </p>
+        <p>
+          5. All school dues have been cleared up to date.
+        </p>
+      </section>
+
+      <footer className="certificate-signature">
+        <span>Prepared By / Office</span>
+        <strong>Principal / Seal Signature</strong>
+      </footer>
+    </article>
   );
 }
 
@@ -432,7 +674,7 @@ function IdCardPreview({ student, photo }) {
     <article className="id-card-preview print-area">
       <div className="id-card-band">{student.schoolName}</div>
       <div className="id-card-body">
-        <div className="photo-box">{photo ? <img src={photo} alt="" /> : <span>Photo</span>}</div>
+        <div className="photo-box">{photo ? <img src={resolveMediaUrl(photo)} alt="" /> : <span>Photo</span>}</div>
         <h2>{student.name}</h2>
         <p>{student.className}</p>
         <div className="id-card-lines">
@@ -513,7 +755,7 @@ function CharacterCertificate({ student }) {
 
       <footer className="certificate-signature">
         <span>Date: <strong>{student.issueDate || "-"}</strong></span>
-        <strong>Principal / Authorized Signature</strong>
+        <strong>Principal / Seal Signature</strong>
       </footer>
     </article>
   );

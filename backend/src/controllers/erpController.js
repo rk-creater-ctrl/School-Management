@@ -10,6 +10,8 @@ const Attendance = require('../models/Attendance');
 const WebsiteLead = require('../models/WebsiteLead');
 const { writeActivity } = require('../utils/audit');
 const { filterStudentsForUser, getRole, hasAnyRole, hasPermission } = require('../utils/accessScope');
+const { sendBulkSms } = require('../services/smsService');
+const { maybeRunWeeklyBackup } = require('../services/backupService');
 
 const modulePermissions = {
   admissions: { view: 'admissions.view', manage: 'admissions.manage' },
@@ -166,9 +168,55 @@ function toLocalDateKey(value) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(d);
 }
 
+exports.sendCommunicationSms = async (req, res) => {
+  try {
+    if (!canWrite(req.user, 'communication') && !hasAnyRole(req.user, ['superadmin', 'admin'])) {
+      return res.status(403).json({ error: 'You do not have permission to send SMS broadcasts' });
+    }
+
+    const { phones = [], message = '', audience = 'Selected Recipients', title = 'SMS Broadcast' } = req.body || {};
+    const smsResult = await sendBulkSms({ phones, message });
+
+    const record = await ModuleRecord.create({
+      module: 'communication',
+      referenceNo: `SMS-${Date.now()}`,
+      title: String(title || 'SMS Broadcast').trim(),
+      groupName: String(audience || 'Selected Recipients').trim(),
+      ownerName: req.user.name || '',
+      status: 'Sent',
+      note: String(message || '').trim(),
+      payload: {
+        channel: 'SMS',
+        provider: smsResult.provider,
+        recipientCount: smsResult.count,
+        date: new Date().toISOString().slice(0, 10),
+      },
+      createdBy: req.user._id,
+      updatedBy: req.user._id,
+    });
+
+    await writeActivity(req, 'send_sms', 'communication', record._id.toString(), {
+      count: smsResult.count,
+      provider: smsResult.provider,
+    });
+
+    res.json({
+      success: true,
+      count: smsResult.count,
+      provider: smsResult.provider,
+      record,
+    });
+  } catch (error) {
+    res.status(error.statusCode || 500).json({ error: error.message || 'Unable to send SMS' });
+  }
+};
+
 exports.analytics = async (req, res) => {
   try {
     const familyRole = isFamilyRole(req.user);
+    if (!familyRole) {
+      maybeRunWeeklyBackup().catch(() => {});
+    }
     const [
       allStudents,
       teachers,

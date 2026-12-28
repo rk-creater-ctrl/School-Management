@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Activity, Edit3, Plus, Save, Trash2, Upload, UserRound, Users, X } from "lucide-react";
+import { Activity, Ban, CheckCircle2, Edit3, Plus, Save, Upload, UserRound, Users, X } from "lucide-react";
 import { staffDirectoryAPI, uploadsAPI } from "../api";
 import { canUseRole, getStoredUser } from "../permissions";
 import { formatCurrency } from "../utils/feeReports";
@@ -235,13 +235,22 @@ function StaffDirectoryPage() {
     }
   }
 
-  async function deleteStaff(item) {
+  async function toggleStaffStatus(item) {
+    const currentStatus = String(item.status || "active").toLowerCase();
+    const nextStatus = currentStatus === "active" ? "inactive" : "active";
     try {
-      await staffDirectoryAPI.remove(item._id || item.id);
-      setStaff((current) => current.filter((row) => (row._id || row.id) !== (item._id || item.id)));
-      setStatus("Staff deleted.");
+      await staffDirectoryAPI.update(item._id || item.id, {
+        name: item.name,
+        username: item.username,
+        email: item.email,
+        phone: item.phone,
+        role: item.role,
+        status: nextStatus,
+      });
+      setStatus(nextStatus === "active" ? "Staff account enabled." : "Staff account disabled.");
+      await loadStaff();
     } catch (error) {
-      setStatus(error.response?.data?.error || "Unable to delete staff.");
+      setStatus(error.response?.data?.error || "Unable to update staff status.");
     }
   }
 
@@ -340,8 +349,14 @@ function StaffDirectoryPage() {
                           <button className="icon-button table-icon-action" type="button" onClick={() => openEdit(item)} aria-label="Edit staff" title="Edit staff">
                             <Edit3 size={15} />
                           </button>
-                          <button className="icon-button table-icon-action danger" type="button" onClick={() => deleteStaff(item)} aria-label="Delete staff" title="Delete staff">
-                            <Trash2 size={15} />
+                          <button
+                            className="icon-button table-icon-action"
+                            type="button"
+                            onClick={() => toggleStaffStatus(item)}
+                            aria-label={String(item.status || "active").toLowerCase() === "active" ? "Disable staff" : "Enable staff"}
+                            title={String(item.status || "active").toLowerCase() === "active" ? "Disable staff" : "Enable staff"}
+                          >
+                            {String(item.status || "active").toLowerCase() === "active" ? <Ban size={15} /> : <CheckCircle2 size={15} />}
                           </button>
                         </>
                       )}

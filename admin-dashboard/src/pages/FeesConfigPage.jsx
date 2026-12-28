@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { BellRing, Check, MessageCircle, Plus, Save, Trash2 } from "lucide-react";
+import { BellRing, Check, MessageCircle, Plus, Printer, Save, Trash2 } from "lucide-react";
 import { erpAPI, feesAPI, studentsAPI } from "../api";
 import AcademicYearSelect from "../components/AcademicYearSelect";
 import { getCurrentAcademicYear } from "../utils/academicYear";
@@ -1269,6 +1269,13 @@ function FeesConfigPage() {
                 Total Overdue: {formatCurrency(defaulters.reduce((s, r) => s + r.dueAmount, 0))} (
                 {defaulters.length} students)
               </div>
+              <button
+                type="button"
+                className="secondary-button no-print"
+                onClick={() => window.print()}
+              >
+                <Printer size={14} /> Print Defaulters Sheet
+              </button>
             </div>
           </section>
 
